@@ -1,0 +1,1783 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Employee Payroll v1</title>
+    <style>
+      :root {
+        --bg: #f3f5f8;
+        --card: #fff;
+        --ink: #17243a;
+        --mut: #64708a;
+        --line: #dde3ec;
+        --pri: #1f4e8c;
+        --pri-t: #fff;
+        --bad: #b3322b;
+        --hi: #fff3d6;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0f1624;
+          --card: #18223a;
+          --ink: #e8edf7;
+          --mut: #93a0ba;
+          --line: #2a3652;
+          --pri: #6aa3f0;
+          --pri-t: #0b1220;
+          --bad: #ff8a80;
+          --hi: #3a3220;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #0f1624;
+        --card: #18223a;
+        --ink: #e8edf7;
+        --mut: #93a0ba;
+        --line: #2a3652;
+        --pri: #6aa3f0;
+        --pri-t: #0b1220;
+        --bad: #ff8a80;
+        --hi: #3a3220;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 4px 0 2px;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 0;
+      }
+      .sub {
+        color: var(--mut);
+        margin: 0 0 12px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: end;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        font-size: 0.82rem;
+        color: var(--mut);
+        gap: 3px;
+        flex: 1;
+        min-width: 110px;
+      }
+      input {
+        font: inherit;
+        color: var(--ink);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 7px 8px;
+        min-width: 0;
+        width: 100%;
+      }
+      select {
+        font: inherit;
+        color: var(--ink);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 7px 8px;
+        width: 100%;
+      }
+      input:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--pri);
+        outline-offset: 1px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+        border-radius: 6px;
+        padding: 7px 12px;
+      }
+      button.p {
+        background: var(--pri);
+        color: var(--pri-t);
+        border-color: var(--pri);
+        font-weight: 600;
+      }
+      button.d {
+        color: var(--bad);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .top {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .top .on {
+        background: var(--pri);
+        color: var(--pri-t);
+        border-color: var(--pri);
+      }
+      .hd {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .meta {
+        color: var(--mut);
+        font-size: 0.88rem;
+      }
+      .act {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .ent {
+        background: var(--hi);
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      .ent label {
+        color: var(--ink);
+      }
+      .tw {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 720px;
+      }
+      th,
+      td {
+        padding: 5px 6px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        font-size: 0.9rem;
+      }
+      th {
+        color: var(--mut);
+        font-weight: 600;
+        font-size: 0.8rem;
+      }
+      td input {
+        padding: 5px 6px;
+      }
+      td.n {
+        width: 64px;
+      }
+      .empty {
+        color: var(--mut);
+        text-align: center;
+        padding: 26px 10px;
+      }
+      #modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 15, 25, 0.6);
+        display: none;
+        overflow: auto;
+        padding: 16px;
+        z-index: 9;
+      }
+      #modal.on {
+        display: block;
+      }
+      .bar,
+      #ded,
+      #ready {
+        max-width: 794px;
+        margin: 0 auto 10px;
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      #ready {
+        background: var(--hi);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-weight: 600;
+      }
+      #ded {
+        background: var(--card);
+        border-radius: 8px;
+        padding: 10px;
+      }
+      #sheet {
+        background: #fff;
+        color: #111;
+        max-width: 794px;
+        min-height: 600px;
+        margin: 0 auto;
+        padding: 36px 40px;
+        border-radius: 4px;
+        font-size: 13px;
+      }
+      #sheet h2 {
+        font-size: 20px;
+      }
+      #sheet p {
+        margin: 2px 0;
+      }
+      #sheet table {
+        min-width: 0;
+        margin: 14px 0;
+      }
+      #sheet th,
+      #sheet td {
+        border-bottom: 1px solid #ccc;
+        color: #111;
+        font-size: 12.5px;
+        padding: 5px 4px;
+      }
+      #sheet .tot {
+        margin-left: auto;
+        width: 310px;
+      }
+      #sheet .tot td {
+        border: 0;
+        padding: 3px 4px;
+      }
+      #sheet .tot tr.g td {
+        border-top: 1px solid #111;
+      }
+      #sheet .tot tr:last-child td {
+        border-top: 2px solid #111;
+        font-weight: 700;
+        font-size: 15px;
+      }
+      .sig {
+        display: flex;
+        gap: 40px;
+        margin-top: 60px;
+      }
+      .sig div {
+        flex: 1;
+        border-top: 1px solid #111;
+        padding-top: 4px;
+        text-align: center;
+      }
+      .r {
+        text-align: right;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 10px;
+        }
+        #sheet {
+          padding: 18px;
+          overflow-x: auto;
+        }
+        .act button,
+        .top button {
+          flex: 1;
+        }
+      }
+      @media (pointer: coarse) {
+        input,
+        button {
+          min-height: 42px;
+          font-size: 16px;
+        }
+      }
+      .alist {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .emp {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        text-align: left;
+        padding: 12px 14px;
+        min-height: 78px;
+      }
+      .emp b {
+        font-size: 1.05rem;
+      }
+      .emp span {
+        color: var(--pri);
+      }
+      .emp small {
+        color: var(--mut);
+      }
+      .ok {
+        background: var(--hi);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: flex-start;
+      }
+      #clock {
+        font-size: 1.05rem;
+        font-weight: 600;
+        margin: 0 0 10px;
+        color: var(--ink);
+      }
+      .att-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(180px, 1fr));
+        gap: 10px;
+      }
+      .att-review {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+      }
+      .att-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .att-actions button {
+        min-width: 150px;
+      }
+      .field-error {
+        color: var(--bad);
+        font-weight: 600;
+      }
+      @media (max-width: 700px) {
+        .att-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .dtr-filter {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: end;
+      }
+      .dtr-summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .dtr-stat {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+      }
+      .dtr-stat span {
+        display: block;
+        color: var(--mut);
+        font-size: 0.78rem;
+      }
+      .dtr-stat b {
+        font-size: 1.05rem;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 14mm;
+      }
+      @media print {
+        body > main {
+          display: none;
+        }
+        #modal {
+          position: static;
+          background: none;
+          padding: 0;
+          overflow: visible;
+        }
+        .bar,
+        #ded,
+        #ready {
+          display: none;
+        }
+        #sheet {
+          max-width: none;
+          padding: 0;
+          border-radius: 0;
+          overflow: visible;
+        }
+      }
+      @media print {
+        body.dtr-print > main {
+          display: block;
+        }
+        body.dtr-print > main > :not(#dtr) {
+          display: none !important;
+        }
+        body.dtr-print #dtr {
+          display: block !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Employee Payroll v1</h1>
+      <p class="sub">
+        Log attendance, review each employee's DTR, and generate a payslip for
+        the selected payroll period anytime.
+      </p>
+      <div class="top">
+        <button data-a="tab" data-t="att" id="t-att">Attendance</button
+        ><button data-a="tab" data-t="pay" id="t-pay" class="on">Payroll</button
+        ><button data-a="tab" data-t="dtr" id="t-dtr">Employee DTR</button
+        ><button data-a="tab" data-t="hist" id="t-hist">Saved weeks</button
+        ><button data-a="theme" id="tb">Dark mode</button
+        ><button data-a="backup">Backup data</button
+        ><button data-a="restore">Restore backup</button
+        ><button class="d" data-a="reset">Delete all data</button
+        ><input type="file" id="rf" accept=".json" hidden />
+      </div>
+      <div id="pay">
+        <div class="card">
+          <div class="row">
+            <label
+              >Employee name<input id="nm" placeholder="Full name"
+            /></label>
+            <label>Employee ID<input id="eid" placeholder="Unique ID" /></label>
+            <label
+              >Rate per day (₱)<input
+                id="rt"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="500"
+            /></label>
+            <label
+              >Shift start<input id="s1" type="time" value="08:00"
+            /></label>
+            <label>Shift end<input id="s2" type="time" value="17:00" /></label>
+            <label
+              >Classification<select id="cls">
+                <option>LABOR</option>
+                <option>SKILL</option>
+              </select></label
+            >
+            <label
+              >Status<select id="estatus">
+                <option>ACTIVE</option>
+                <option>INACTIVE</option>
+              </select></label
+            >
+            <button class="p" data-a="addEmp">Add employee</button>
+          </div>
+        </div>
+        <div id="list"></div>
+      </div>
+      <div id="hist" hidden></div>
+      <div id="dtr" hidden></div>
+      <div id="att" hidden>
+        <div id="amsg"></div>
+        <div class="card">
+          <h2>Attendance Submission</h2>
+          <p id="clock"></p>
+          <label
+            >Search employee<input
+              id="q"
+              placeholder="Type a name or employee ID"
+              autocomplete="off"
+          /></label>
+          <div id="alist" class="alist"></div>
+          <div id="attform" class="att-review" hidden></div>
+        </div>
+      </div>
+    </main>
+    <div id="modal">
+      <div class="bar">
+        <button class="p" data-a="save" id="bsave">
+          Save and start new week</button
+        ><button class="p" data-a="docx">Save Word file (.docx)</button
+        ><button data-a="print">Print</button
+        ><button data-a="csv">Export to Excel</button
+        ><button data-a="close">Close</button>
+      </div>
+      <div id="dlb" class="bar" hidden>
+        <span id="dlbm" style="color: #fff"></span
+        ><button class="p" data-a="dlagain">Save again</button>
+      </div>
+      <div id="ready"></div>
+      <div id="ded" class="row"></div>
+      <div id="sheet"></div>
+    </div>
+    <script>
+      const $ = (s) => document.querySelector(s);
+      let S,
+        legacyRaw = null,
+        needsMigration = false;
+      try {
+        localStorage.removeItem("emp7");
+        legacyRaw = localStorage.getItem("emp8");
+        S = legacyRaw ? JSON.parse(legacyRaw) : null;
+        needsMigration = !!S && !Number(S.version);
+      } catch (e) {}
+      S = clean(S);
+      if (needsMigration) {
+        try {
+          localStorage.setItem("emp8_migration_backup", legacyRaw);
+        } catch (e) {}
+      }
+      S.version = 2;
+      const save = () => {
+        try {
+          S.version = S.version || 1;
+          localStorage.setItem("emp8", JSON.stringify(S));
+        } catch (e) {}
+      };
+      const uid = () => Math.random().toString(36).slice(2, 9);
+      const esc = (s) =>
+        String(s == null ? "" : s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const money = (n) =>
+        "₱" +
+        Number(n).toLocaleString("en-PH", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+      const iso = (d) => d.toISOString().slice(0, 10);
+      const LATE_DED = true;
+      const mins = (s) => {
+        const [a, b] = s.split(":").map(Number);
+        return a * 60 + b;
+      };
+      function nextDate(e) {
+        const l = e.days[e.days.length - 1];
+        if (!l || !l.date) return iso(new Date());
+        const d = new Date(l.date + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() + 1);
+        return iso(d);
+      }
+      function hrs(d) {
+        if (!d.in || !d.out) return 0;
+        let a = mins(d.in),
+          b = mins(d.out);
+        if (b < a) b += 1440;
+        return (b - a) / 60;
+      }
+      function otAuto(e, i, o) {
+        if (!i || !o) return 0;
+        const a = mins(i);
+        let b = mins(o);
+        if (b < a) b += 1440;
+        return Math.round((Math.max(0, b - mins(e.s2)) / 60) * 100) / 100;
+      }
+      const late = (e, d) => (d.in ? Math.max(0, mins(d.in) - mins(e.s1)) : 0);
+      const under = (e, d) =>
+        d.in && d.out && mins(d.out) >= mins(d.in)
+          ? Math.max(0, mins(e.s2) - mins(d.out))
+          : 0;
+      function calc(e) {
+        const payrollDays = (e.days || []).filter(
+          (d) => d.status !== "PENDING",
+        );
+        const fullDays = payrollDays.filter(
+          (d) => d.attendanceType !== "HALF DAY",
+        ).length;
+        const halfDays = payrollDays.filter(
+          (d) => d.attendanceType === "HALF DAY",
+        ).length;
+        const n = payrollDays.length;
+        const otHrs = payrollDays.reduce((s, d) => s + (+d.ot || 0), 0);
+        const lm = payrollDays.reduce((s, d) => s + late(e, d), 0);
+        const um = payrollDays.reduce((s, d) => s + under(e, d), 0);
+        const hr = e.rate / 8;
+        const base = fullDays * e.rate + halfDays * e.rate * 0.5;
+        const otR =
+          { 900: 100, 800: 100, 750: 87, 700: 87, 650: 75, 600: 75 }[e.rate] ??
+          Math.floor(e.rate / 8);
+        const ot = otHrs * otR;
+        const gross = base + ot;
+        const lateDed = LATE_DED ? (lm / 60) * hr : 0;
+        const underDed = LATE_DED ? (um / 60) * hr : 0;
+        const lu = lateDed + underDed;
+        const x = e.ded || {};
+        const oth = ["ca", "ox"].reduce((s, k) => s + (+x[k] || 0), 0);
+        return {
+          n,
+          fullDays,
+          halfDays,
+          otHrs,
+          lm,
+          um,
+          hr,
+          otR,
+          base,
+          ot,
+          gross,
+          lateDed,
+          underDed,
+          lu,
+          x,
+          oth,
+          tded: lu + oth,
+          net: gross - lu - oth,
+        };
+      }
+      function fd(s) {
+        return s
+          ? new Date(s + "T00:00:00").toLocaleDateString("en-PH", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })
+          : "";
+      }
+      function t12(s) {
+        if (!s) return "";
+        let [h, m] = s.split(":").map(Number);
+        const p = h >= 12 ? "PM" : "AM";
+        return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + p;
+      }
+      const per = (e) =>
+        fd(e.days[0] && e.days[0].date) +
+        " to " +
+        fd(e.days[e.days.length - 1] && e.days[e.days.length - 1].date);
+      const find = (id) => S.emps.find((x) => x.id === id);
+      function render() {
+        const L = $("#list");
+        L.innerHTML = S.emps.length
+          ? S.emps
+              .map((e) => {
+                const c = calc(e),
+                  I = (f, v, t, x) =>
+                    `<input type="${t}" value="${esc(v)}" data-e="${e.id}" data-d="${x.id}" data-f="${f}">`;
+                const rows = e.days
+                  .map(
+                    (d) =>
+                      `<tr><td>${I("date", d.date, "date", d)}</td><td>${I("in", d.in, "time", d)}</td><td>${I("lo", d.lo, "time", d)}</td><td>${I("li", d.li, "time", d)}</td><td>${I("out", d.out, "time", d)}</td><td class="n">${I("ot", d.ot, "number", d)}</td><td>${I("rem", d.rem, "text", d)}</td><td><button class="d" data-a="delDay" data-e="${e.id}" data-d="${d.id}" aria-label="Delete day">✕</button></td></tr>`,
+                  )
+                  .join("");
+                const F = (k, l, t, v) =>
+                  `<label>${l}<input type="${t}" value="${esc(v)}" data-e="${e.id}" data-ef="${k}" ${t === "number" ? 'min="0" step="any"' : ""}></label>`;
+                return `<section class="card"><div class="hd"><div><h2>${esc(e.name)}</h2><div class="meta">ID ${esc(e.id)} · ${esc(e.classification || "LABOR")} · ${esc(e.status || "ACTIVE")} · ${money(e.rate)} per day · Shift ${t12(e.s1)} to ${t12(e.s2)} · ${c.fullDays} full / ${c.halfDays} half · Basic ${money(c.base)} · Overtime ${c.otHrs} hrs · Late ${money(c.lateDed)} · Undertime ${money(c.underDed)} · Net ${money(c.net)}${e.cab > 0 ? " · Cash advance balance " + money(e.cab) : ""}</div></div>
+<div class="act"><button class="p" data-a="gen" data-e="${e.id}" >Generate payslip</button><button data-a="openDtr" data-e="${e.id}">View DTR</button><button data-a="addCA" data-e="${e.id}">Cash advance</button><button data-a="editEmp" data-e="${e.id}">Edit</button><button data-a="toggleStatus" data-e="${e.id}">${e.status === "INACTIVE" ? "Activate" : "Deactivate"}</button><button class="d" data-a="delEmp" data-e="${e.id}">Delete</button></div></div>
+<div class="ent"><div class="row">${F("date", "Date", "date", nextDate(e))}${F("in", "Time in", "time", e.s1)}${F("lo", "Lunch out", "time", "12:00")}${F("li", "Lunch in", "time", "13:00")}${F("out", "Time out", "time", e.s2)}${F("ot", "Overtime (hrs)", "number", 0)}${F("rem", "Remarks", "text", "")}<button class="p" data-a="addDay" data-e="${e.id}">Add day in</button></div></div>
+<div class="tw"><table><thead><tr><th>Date</th><th>Time in</th><th>Lunch out</th><th>Lunch in</th><th>Time out</th><th>Overtime (hrs)</th><th>Remarks</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="empty">No days yet. Fill in the form above and press Add day in.</td></tr>'}</tbody></table></div></section>`;
+              })
+              .join("")
+          : '<div class="card empty">No employees yet. Add the first one above.</div>';
+        const H = $("#hist");
+        H.innerHTML = `<div class="card"><div class="hd"><h2>Saved weeks</h2><button data-a="hcsv" ${S.hist.length ? "" : "disabled"}>Export all to Excel</button></div><div class="tw"><table><thead><tr><th>Employee</th><th>Period</th><th>Days</th><th class="r">Gross</th><th class="r">Deductions</th><th class="r">Net salary</th><th></th></tr></thead><tbody>${
+          S.hist.length
+            ? S.hist
+                .slice()
+                .reverse()
+                .map((h) => {
+                  const c = calc(h);
+                  return `<tr><td>${esc(h.name)}</td><td>${per(h)}</td><td>${c.n}</td><td class="r">${money(c.gross)}</td><td class="r">${money(c.tded)}</td><td class="r"><b>${money(c.net)}</b></td><td><button data-a="hview" data-h="${h.id}">View</button> <button class="d" data-a="hdel" data-h="${h.id}">Delete</button></td></tr>`;
+                })
+                .join("")
+            : '<tr><td colspan="7" class="empty">Nothing saved yet. Saved weekly payrolls will show here.</td></tr>'
+        }</tbody></table></div></div>`;
+      }
+      let dtrEmployeeId = null,
+        dtrRange = "month";
+      function renderDtr() {
+        if (!dtrEmployeeId && S.emps.length) dtrEmployeeId = S.emps[0].id;
+        const holder = $("#dtr");
+        if (!S.emps.length) {
+          holder.innerHTML =
+            '<div class="card empty">No employees available.</div>';
+          return;
+        }
+        const options = S.emps
+          .map(
+            (e) =>
+              `<option value="${esc(e.id)}" ${e.id === dtrEmployeeId ? "selected" : ""}>${esc(e.name)} (${esc(e.id)})</option>`,
+          )
+          .join("");
+        holder.innerHTML = `<div class="card"><div class="hd"><div><h2>Employee DTR</h2><div class="meta">Submitted attendance dashboard</div></div><button data-a="printDtr">Print DTR</button></div>
+<div class="dtr-filter"><label>Employee<select id="dtrEmployee">${options}</select></label><label>Filter<select id="dtrRange"><option value="today" ${dtrRange === "today" ? "selected" : ""}>Today</option><option value="week" ${dtrRange === "week" ? "selected" : ""}>This Week</option><option value="month" ${dtrRange === "month" ? "selected" : ""}>This Month</option><option value="custom" ${dtrRange === "custom" ? "selected" : ""}>Custom Date Range</option></select></label><label id="dtrStartLabel" ${dtrRange === "custom" ? "" : "hidden"}>Start date<input id="dtrStart" type="date"></label><label id="dtrEndLabel" ${dtrRange === "custom" ? "" : "hidden"}>End date<input id="dtrEnd" type="date"></label></div><div id="dtrContent"></div></div>`;
+        $("#dtrEmployee").addEventListener("change", () => {
+          dtrEmployeeId = $("#dtrEmployee").value;
+          renderDtrContent();
+        });
+        $("#dtrRange").addEventListener("change", () => {
+          dtrRange = $("#dtrRange").value;
+          $("#dtrStartLabel").hidden = dtrRange !== "custom";
+          $("#dtrEndLabel").hidden = dtrRange !== "custom";
+          renderDtrContent();
+        });
+        ["dtrStart", "dtrEnd"].forEach((id) => {
+          const el = $("#" + id);
+          el && el.addEventListener("change", renderDtrContent);
+        });
+        renderDtrContent();
+      }
+      function dtrDateInRange(date) {
+        const d = new Date(date + "T00:00:00"),
+          today = new Date();
+        if (dtrRange === "today") return date === ld(today);
+        if (dtrRange === "week") {
+          const start = new Date(today);
+          start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+          start.setHours(0, 0, 0, 0);
+          const end = new Date(start);
+          end.setDate(start.getDate() + 6);
+          end.setHours(23, 59, 59, 999);
+          return d >= start && d <= end;
+        }
+        if (dtrRange === "month")
+          return (
+            d.getFullYear() === today.getFullYear() &&
+            d.getMonth() === today.getMonth()
+          );
+        if (dtrRange === "custom") {
+          const start = $("#dtrStart") && $("#dtrStart").value,
+            end = $("#dtrEnd") && $("#dtrEnd").value;
+          if (!start || !end) return false;
+          return date >= start && date <= end;
+        }
+        return true;
+      }
+      function renderDtrContent() {
+        const e = find(dtrEmployeeId);
+        if (!e) return;
+        const records = (e.days || []).filter(
+          (d) =>
+            (d.status === "SUBMITTED" || d.status === "LEGACY") &&
+            dtrDateInRange(d.date),
+        );
+        const filtered = { ...e, days: records };
+        const c = calc(filtered);
+        const lateMinutes = c.lm,
+          underMinutes = c.um;
+        const holderRender = $("#dtrContent");
+        holderRender.innerHTML = `<div class="meta" style="margin-top:12px">${esc(e.name)} · ID ${esc(e.id)} · ${esc(e.classification || "LABOR")} · ${money(e.rate)} per day</div>
+<div class="dtr-summary">
+<div class="dtr-stat"><span>Total Full Days</span><b>${c.fullDays}</b></div><div class="dtr-stat"><span>Total Half Days</span><b>${c.halfDays}</b></div><div class="dtr-stat"><span>Attendance Days</span><b>${c.n}</b></div><div class="dtr-stat"><span>Basic Salary</span><b>${money(c.base)}</b></div><div class="dtr-stat"><span>Total Overtime</span><b>${c.otHrs} hrs · ${money(c.ot)}</b></div><div class="dtr-stat"><span>Late Minutes</span><b>${lateMinutes}</b></div><div class="dtr-stat"><span>Late Deduction</span><b>${money(c.lateDed)}</b></div><div class="dtr-stat"><span>Undertime Deduction</span><b>${money(c.underDed)}</b></div><div class="dtr-stat"><span>Net Earnings</span><b>${money(c.net)}</b></div></div>
+<div class="tw"><table><thead><tr><th>Date</th><th>Time In</th><th>Lunch Out</th><th>Lunch In</th><th>Time Out</th><th>Attendance Type</th><th>Late</th><th>Basic Pay</th><th>Status</th></tr></thead><tbody>${
+          records.length
+            ? records
+                .map((d) => {
+                  const type =
+                    d.attendanceType === "HALF DAY" ? "HALF DAY" : "FULL DAY";
+                  const pay = e.rate * (type === "HALF DAY" ? 0.5 : 1);
+                  return `<tr><td>${esc(fd(d.date))}</td><td>${esc(t12(d.in))}</td><td>${esc(t12(d.lo))}</td><td>${esc(t12(d.li))}</td><td>${esc(t12(d.out))}</td><td>${type}</td><td>${late(e, d)} min</td><td>${money(pay)}</td><td>${esc(d.status || "LEGACY")}</td></tr>`;
+                })
+                .join("")
+            : '<tr><td colspan="9" class="empty">No submitted attendance records in this period.</td></tr>'
+        }</tbody></table></div>`;
+      }
+      function sheet(e) {
+        const c = calc(e),
+          R = (l, v, g) =>
+            `<tr${g ? ' class="g"' : ""}><td>${l}</td><td class="r">${v}</td></tr>`,
+          x = c.x;
+        return `<h2>Salary slip</h2><p>Pay period: <b>${per(e)}</b></p><p>Employee: <b>${esc(e.name)}</b></p><p>Employee ID: <b>${esc(e.id)}</b> · Classification: <b>${esc(e.classification || "LABOR")}</b></p><p>Rate per day: <b>${money(e.rate)}</b> · Shift ${t12(e.s1)} to ${t12(e.s2)} · Full Days: ${c.fullDays} · Half Days: ${c.halfDays}</p>
+<table><thead><tr><th>Date</th><th>In</th><th>Out</th><th class="r">OT hrs</th><th>Remarks</th></tr></thead><tbody>${e.days.map((d) => `<tr><td>${fd(d.date)}</td><td>${t12(d.in)}</td><td>${t12(d.out)}</td><td class="r">${+d.ot || 0}</td><td>${esc(d.rem)}</td></tr>`).join("")}</tbody></table>
+<table class="tot">${R("Basic (" + c.fullDays + " full + " + c.halfDays + " half)", money(c.base))}${R("Overtime (" + c.otHrs + " hrs at " + money(c.otR) + ")", money(c.ot))}${R("Gross pay", money(c.gross), 1)}${R("Late deduction (" + c.lm + " min)", "− " + money(c.lateDed))}${R("Undertime deduction (" + c.um + " min)", "− " + money(c.underDed))}${R("Cash advance", "− " + money(x.ca || 0))}${R("Other deductions", "− " + money(x.ox || 0))}${R("Net salary", money(c.net))}</table>
+<div class="sig"><div>Prepared by: Marlo John Plaza</div><div>Received by: ${esc(e.name)}</div></div>`;
+      }
+      let cur = null,
+        hmode = false;
+      function open(e, h, auto) {
+        cur = e;
+        hmode = h;
+        $("#bsave").hidden = h;
+        $("#ded").hidden = h;
+        $("#ready").hidden = !auto && h;
+        $("#ready").textContent = h
+          ? "Saved week, view only."
+          : auto
+            ? e.name +
+              " is ready to compute the salary. Add deductions below, then save or print."
+            : "Add deductions below, then save or print.";
+        if (!h) {
+          const x = (e.ded = e.ded || {});
+          if (x.ca === undefined && e.cab > 0) x.ca = e.cab;
+          $("#ded").innerHTML = [
+            [
+              "ca",
+              "Cash advance" +
+                (e.cab > 0 ? " (balance " + money(e.cab) + ")" : ""),
+            ],
+            ["ox", "Other"],
+          ]
+            .map(
+              ([k, l]) =>
+                `<label>${l} (₱)<input type="number" min="0" step="any" data-dk="${k}" value="${x[k] || ""}"></label>`,
+            )
+            .join("");
+        }
+        $("#dlb").hidden = true;
+        $("#sheet").innerHTML = sheet(e);
+        $("#modal").classList.add("on");
+        $("#modal").scrollTop = 0;
+      }
+      function csv(list) {
+        const q = (v) =>
+            '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"',
+          o = [
+            [
+              "Employee",
+              "Employee ID",
+              "Classification",
+              "Period",
+              "Rate per day",
+              "Date",
+              "Time in",
+              "Lunch out",
+              "Lunch in",
+              "Time out",
+              "Attendance type",
+              "OT (hrs)",
+              "Remarks",
+              "Status",
+            ]
+              .map(q)
+              .join(","),
+          ];
+        list.forEach((e) => {
+          e.days.forEach((d) =>
+            o.push(
+              [
+                e.name,
+                e.id,
+                e.classification || "LABOR",
+                per(e),
+                e.rate,
+                d.date,
+                d.in,
+                d.lo,
+                d.li,
+                d.out,
+                d.attendanceType === "HALF DAY" ? "HALF DAY" : "FULL DAY",
+                +d.ot || 0,
+                d.rem,
+                d.status || "LEGACY",
+              ]
+                .map(q)
+                .join(","),
+            ),
+          );
+          const c = calc(e);
+          [
+            ["Full days", c.fullDays],
+            ["Half days", c.halfDays],
+            ["Basic", c.base],
+            ["Overtime pay", c.ot],
+            ["Gross", c.gross],
+            ["Late deduction", c.lateDed],
+            ["Undertime deduction", c.underDed],
+            ["Cash advance", c.x.ca || 0],
+            ["Other", c.x.ox || 0],
+            ["Net salary", c.net],
+          ].forEach((r) =>
+            o.push(
+              [
+                e.name,
+                e.id,
+                e.classification || "LABOR",
+                per(e),
+                e.rate,
+                r[0],
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                r[1].toFixed ? r[1].toFixed(2) : r[1],
+                "",
+                "",
+              ]
+                .map(q)
+                .join(","),
+            ),
+          );
+          o.push("");
+        });
+        return "\ufeff" + o.join("\r\n");
+      }
+      function clean(j) {
+        const T = (v) => (/^\d\d:\d\d$/.test(v) ? v : ""),
+          D = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? v : ""),
+          N = (v) => (isFinite(+v) && +v >= 0 ? +v : 0),
+          I = (v) =>
+            String(v || "")
+              .replace(/[^a-z0-9]/gi, "")
+              .slice(0, 20) || Math.random().toString(36).slice(2, 9),
+          X = (v) => String(v == null ? "" : v).slice(0, 80);
+        const dd = (d) => ({
+            id: I(d.id),
+            date: D(d.date),
+            in: T(d.in),
+            lo: T(d.lo),
+            li: T(d.li),
+            out: T(d.out),
+            ot: N(d.ot),
+            rem: X(d.rem),
+            attendanceType:
+              d.attendanceType === "HALF DAY" ? "HALF DAY" : "FULL DAY",
+            classification: d.classification === "SKILL" ? "SKILL" : "LABOR",
+            status: d.status === "SUBMITTED" ? "SUBMITTED" : "LEGACY",
+            submittedAt: X(d.submittedAt),
+          }),
+          em = (e) => {
+            e = e || {};
+            const o = {
+              id: X(e.id).trim() || uid(),
+              name: X(e.name),
+              classification: e.classification === "SKILL" ? "SKILL" : "LABOR",
+              status: e.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
+              rate: N(e.rate),
+              s1: T(e.s1) || "08:00",
+              s2: T(e.s2) || "17:00",
+              cab: N(e.cab),
+              caRecords: Array.isArray(e.caRecords)
+                ? e.caRecords
+                    .map((r) => ({
+                      id: I(r.id),
+                      amount: N(r.amount),
+                      date: D(r.date) || "",
+                      deducted: N(r.deducted),
+                    }))
+                    .filter((r) => r.amount > 0)
+                : [],
+              days: (Array.isArray(e.days) ? e.days : []).map(dd),
+              ded: {},
+            };
+            ["sss", "ph", "pi", "ca", "ox"].forEach((k) => {
+              if (e.ded && e.ded[k] !== undefined && e.ded[k] !== "")
+                o.ded[k] = N(e.ded[k]);
+            });
+            return o;
+          };
+        const r = {
+          version: Number(j && j.version) || 1,
+          emps: (j && Array.isArray(j.emps) ? j.emps : []).map(em),
+          hist: (j && Array.isArray(j.hist) ? j.hist : []).map((h) => {
+            const o = em(h);
+            delete o.cab;
+            return o;
+          }),
+        };
+        return r;
+      }
+      function showTab(t) {
+        ["pay", "hist", "att", "dtr"].forEach((k) => {
+          $("#" + k).hidden = t !== k;
+          $("#t-" + k).classList.toggle("on", t === k);
+        });
+        if (t === "att") renderAtt();
+        if (t === "dtr") renderDtr();
+      }
+      const pad = (n) => String(n).padStart(2, "0"),
+        ld = (d) =>
+          d.getFullYear() +
+          "-" +
+          pad(d.getMonth() + 1) +
+          "-" +
+          pad(d.getDate()),
+        lt = (d) => pad(d.getHours()) + ":" + pad(d.getMinutes());
+      const STEPS = [
+        ["in", "Time in"],
+        ["lo", "Lunch out"],
+        ["li", "Lunch in"],
+        ["out", "Time out"],
+      ];
+      let last = null,
+        mt = null,
+        attendanceDraft = null;
+      const todayRec = (e) => e.days.find((d) => d.date === ld(new Date()));
+      function renderAtt() {
+        const q = $("#q").value.trim().toLowerCase();
+        const L = S.emps
+          .filter((e) => e.status === "ACTIVE")
+          .filter(
+            (e) =>
+              (e.name || "").toLowerCase().includes(q) ||
+              (e.id || "").toLowerCase().includes(q),
+          );
+        $("#alist").innerHTML = L.length
+          ? L.map((e) => {
+              const existing = todayRec(e);
+              return `<button class="emp" data-a="openAttendance" data-e="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.classification || "LABOR")} · ${esc(e.id)}</span><small>${existing ? "Submitted record exists for today" : "Open attendance form"}</small></button>`;
+            }).join("")
+          : '<div class="empty">No employee found.</div>';
+        if (attendanceDraft) renderAttendanceDraft();
+      }
+      function openAttendance(e) {
+        attendanceDraft = {
+          employeeId: e.id,
+          date: ld(new Date()),
+          attendanceType: "FULL DAY",
+          classification: e.classification || "LABOR",
+          in: "",
+          lo: "",
+          li: "",
+          out: "",
+          ot: 0,
+        };
+        renderAttendanceDraft();
+      }
+      function renderAttendanceDraft() {
+        const e = find(attendanceDraft && attendanceDraft.employeeId);
+        if (!e || !attendanceDraft) return;
+        const d = attendanceDraft;
+        $("#attform").hidden = false;
+        $("#attform").innerHTML =
+          `<div class="hd"><div><h2>${esc(e.name)}</h2><div class="meta">Employee ID: ${esc(e.id)} · Classification: ${esc(d.classification)} · Rate: ${money(e.rate)}</div></div></div>
+<div class="att-grid">
+<label>Attendance Date<input id="adate" type="date" value="${esc(d.date)}"></label>
+<label>Attendance Type<select id="atype"><option ${d.attendanceType === "FULL DAY" ? "selected" : ""}>FULL DAY</option><option ${d.attendanceType === "HALF DAY" ? "selected" : ""}>HALF DAY</option></select></label>
+<label>Time In<input id="ain" type="time" value="${esc(d.in)}"></label>
+<label>Lunch Out<input id="alo" type="time" value="${esc(d.lo)}"></label>
+<label>Lunch In<input id="ali" type="time" value="${esc(d.li)}"></label>
+<label>Time Out<input id="aout" type="time" value="${esc(d.out)}"></label>
+</div>
+<div id="attreview" class="meta" style="margin-top:10px"></div>
+<div class="att-actions" style="margin-top:10px"><button class="p" data-a="submitAttendance">SUBMIT ATTENDANCE</button><button data-a="closeAttendance">Cancel</button></div>`;
+        ["adate", "atype", "ain", "alo", "ali", "aout"].forEach((id) => {
+          $("#" + id).addEventListener("change", syncAttendanceDraft);
+          $("#" + id).addEventListener("input", syncAttendanceDraft);
+        });
+        syncAttendanceDraft();
+      }
+      function syncAttendanceDraft() {
+        if (!attendanceDraft) return;
+        attendanceDraft.date = $("#adate").value;
+        attendanceDraft.attendanceType = $("#atype").value;
+        attendanceDraft.in = $("#ain").value;
+        attendanceDraft.lo = $("#alo").value;
+        attendanceDraft.li = $("#ali").value;
+        attendanceDraft.out = $("#aout").value;
+        const e = find(attendanceDraft.employeeId);
+        $("#attreview").innerHTML =
+          `Review: ${esc(e.name)} · ${esc(attendanceDraft.attendanceType)} · ${esc(attendanceDraft.date)} · ${t12(attendanceDraft.in) || "No Time In"} to ${t12(attendanceDraft.out) || "No Time Out"}`;
+      }
+      function submitAttendance() {
+        syncAttendanceDraft();
+        const d = attendanceDraft,
+          e = find(d && d.employeeId);
+        if (!e) {
+          $("#amsg").innerHTML =
+            '<div class="field-error">Select a valid employee.</div>';
+          return;
+        }
+        if (
+          !d.date ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(d.date) ||
+          isNaN(new Date(d.date + "T00:00:00").getTime())
+        ) {
+          $("#amsg").innerHTML =
+            '<div class="field-error">Enter a valid attendance date.</div>';
+          return;
+        }
+        if (!d.in || !d.lo || !d.li || !d.out) {
+          $("#amsg").innerHTML =
+            '<div class="field-error">Complete Time In, Lunch Out, Lunch In, and Time Out.</div>';
+          return;
+        }
+        const times = [d.in, d.lo, d.li, d.out];
+        if (times.some((v) => !/^\d{2}:\d{2}$/.test(v))) {
+          $("#amsg").innerHTML =
+            '<div class="field-error">Enter valid attendance times.</div>';
+          return;
+        }
+        const inM = mins(d.in),
+          outM = mins(d.out),
+          loM = mins(d.lo),
+          liM = mins(d.li);
+        if (outM < inM && !(outM < 360)) {
+          $("#amsg").innerHTML =
+            '<div class="field-error">Time Out cannot be earlier than Time In.</div>';
+          return;
+        }
+        if (loM < inM || liM < loM || (outM >= inM && outM < liM)) {
+          $("#amsg").innerHTML =
+            '<div class="field-error">Lunch and Time Out entries must follow Time In in sequence.</div>';
+          return;
+        }
+        if (e.days.some((x) => x.date === d.date && x.status === "SUBMITTED")) {
+          $("#amsg").innerHTML =
+            '<div class="field-error">This employee already has a submitted attendance record for this date.</div>';
+          return;
+        }
+        e.days.push({
+          id: uid(),
+          date: d.date,
+          in: d.in,
+          lo: d.lo,
+          li: d.li,
+          out: d.out,
+          ot: otAuto(e, d.in, d.out),
+          rem: "",
+          attendanceType: d.attendanceType,
+          classification: d.classification,
+          status: "SUBMITTED",
+          submittedAt: new Date().toISOString(),
+        });
+        attendanceDraft = null;
+        $("#attform").hidden = true;
+        $("#attform").innerHTML = "";
+        save();
+        render();
+        renderAtt();
+        $("#amsg").innerHTML =
+          `<div class="ok"><b>Attendance submitted successfully.</b><div>${esc(e.name)} · ${esc(d.attendanceType)} · ${esc(fd(d.date))}</div></div>`;
+        clearTimeout(mt);
+        mt = setTimeout(() => {
+          $("#amsg").innerHTML = "";
+        }, 10000);
+      }
+      document.addEventListener("input", (ev) => {
+        if (ev.target.id === "q") renderAtt();
+      });
+      setInterval(() => {
+        if (!$("#att").hidden)
+          $("#clock").textContent = new Date().toLocaleString("en-PH", {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            second: "2-digit",
+          });
+      }, 1000);
+      const CRC = (() => {
+        const t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++)
+            c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          t[n] = c >>> 0;
+        }
+        return t;
+      })();
+      function crc32(b) {
+        let c = 0xffffffff;
+        for (let i = 0; i < b.length; i++)
+          c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+      }
+      function zip(files) {
+        const te = new TextEncoder(),
+          parts = [],
+          cd = [];
+        let off = 0;
+        const u16 = (v) => [v & 255, (v >>> 8) & 255],
+          u32 = (v) => [
+            v & 255,
+            (v >>> 8) & 255,
+            (v >>> 16) & 255,
+            (v >>> 24) & 255,
+          ];
+        files.forEach(([name, txt]) => {
+          const n = te.encode(name),
+            d = te.encode(txt),
+            c = crc32(d);
+          const h = new Uint8Array([
+            0x50,
+            0x4b,
+            3,
+            4,
+            ...u16(20),
+            ...u16(0x800),
+            ...u16(0),
+            ...u16(0),
+            ...u16(0x21),
+            ...u32(c),
+            ...u32(d.length),
+            ...u32(d.length),
+            ...u16(n.length),
+            ...u16(0),
+          ]);
+          parts.push(h, n, d);
+          cd.push(
+            new Uint8Array([
+              0x50,
+              0x4b,
+              1,
+              2,
+              ...u16(20),
+              ...u16(20),
+              ...u16(0x800),
+              ...u16(0),
+              ...u16(0),
+              ...u16(0x21),
+              ...u32(c),
+              ...u32(d.length),
+              ...u32(d.length),
+              ...u16(n.length),
+              ...u16(0),
+              ...u16(0),
+              ...u16(0),
+              ...u16(0),
+              ...u32(0),
+              ...u32(off),
+            ]),
+            n,
+          );
+          off += h.length + n.length + d.length;
+        });
+        const cdl = cd.reduce((s, p) => s + p.length, 0);
+        return new Blob(
+          [
+            ...parts,
+            ...cd,
+            new Uint8Array([
+              0x50,
+              0x4b,
+              5,
+              6,
+              0,
+              0,
+              0,
+              0,
+              ...u16(files.length),
+              ...u16(files.length),
+              ...u32(cdl),
+              ...u32(off),
+              0,
+              0,
+            ]),
+          ],
+          {
+            type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          },
+        );
+      }
+      function docxData(e) {
+        const c = calc(e),
+          x = c.x,
+          X = (s) =>
+            String(s == null ? "" : s).replace(
+              /[&<>"]/g,
+              (ch) =>
+                ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch],
+            );
+        const r = (t, o) => {
+          o = o || {};
+          return `<w:r><w:rPr>${o.b ? "<w:b/>" : ""}<w:sz w:val="${o.s || 20}"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
+        };
+        const p = (runs, o) => {
+          o = o || {};
+          return `<w:p><w:pPr><w:spacing w:before="0" w:after="${o.a == null ? 60 : o.a}"/>${o.r ? '<w:jc w:val="right"/>' : ""}</w:pPr>${runs}</w:p>`;
+        };
+        const bd = (sides, sz) =>
+          `<w:tcBorders>${sides.map((s) => `<w:${s} w:val="single" w:sz="${sz || 4}" w:color="000000"/>`).join("")}</w:tcBorders>`;
+        const cell = (t, w, o) => {
+          o = o || {};
+          return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.bd ? bd(o.bd, o.bs) : ""}</w:tcPr>${p(r(t, o), { r: o.r, a: 20 })}</w:tc>`;
+        };
+        const tbl = (ws, rows, o) =>
+          `<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a, b) => a + b, 0)}" w:type="dxa"/>${o && o.jr ? '<w:jc w:val="right"/>' : ""}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${ws.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>`;
+        const W1 = [1900, 1500, 1500, 1100, 3638];
+        const hd = `<w:tr>${["Date", "In", "Out", "OT hrs", "Remarks"].map((h, i) => cell(h, W1[i], { b: 1, s: 18, r: i === 3, bd: ["bottom"] })).join("")}</w:tr>`;
+        const dr = e.days.map(
+          (d) =>
+            `<w:tr>${[fd(d.date), t12(d.in), t12(d.out), String(+d.ot || 0), d.rem].map((v, i) => cell(v, W1[i], { s: 18, r: i === 3, bd: ["bottom"], bs: 2 })).join("")}</w:tr>`,
+        );
+        const W2 = [3200, 1900],
+          T = (l, v, o) => {
+            o = o || {};
+            return `<w:tr>${cell(l, W2[0], { b: o.b, s: o.b ? 24 : 20, bd: o.t ? ["top"] : null, bs: o.t })}${cell(v, W2[1], { b: o.b, s: o.b ? 24 : 20, r: 1, bd: o.t ? ["top"] : null, bs: o.t })}</w:tr>`;
+          };
+        const tot = [
+          T(
+            "Basic (" + c.fullDays + " full + " + c.halfDays + " half)",
+            money(c.base),
+          ),
+          T(
+            "Overtime (" + c.otHrs + " hrs at " + money(c.otR) + ")",
+            money(c.ot),
+          ),
+          T("Gross pay", money(c.gross), { t: 4 }),
+          T("Late deduction (" + c.lm + " min)", "− " + money(c.lateDed)),
+          T("Undertime deduction (" + c.um + " min)", "− " + money(c.underDed)),
+          T("Cash advance", "− " + money(x.ca || 0)),
+          T("Other deductions", "− " + money(x.ox || 0)),
+          T("Net salary", money(c.net), { b: 1, t: 12 }),
+        ];
+        const sg = `<w:tr>${cell("Prepared by: Marlo John Plaza", 4419, { s: 18, bd: ["top"] })}${cell("", 1000)}${cell("Received by: " + e.name, 4219, { s: 18, bd: ["top"] })}</w:tr>`;
+        const body =
+          p(r("Salary slip", { b: 1, s: 36 }), { a: 160 }) +
+          p(r("Pay period: ") + r(per(e), { b: 1 })) +
+          p(r("Employee: ") + r(e.name, { b: 1 })) +
+          p(
+            r("Employee ID: ") +
+              r(e.id, { b: 1 }) +
+              r(" · Classification: " + (e.classification || "LABOR"), {
+                b: 1,
+              }),
+          ) +
+          p(
+            r("Rate per day: ") +
+              r(money(e.rate), { b: 1 }) +
+              r(
+                " · Full Days: " +
+                  c.fullDays +
+                  " · Half Days: " +
+                  c.halfDays +
+                  " · Shift " +
+                  t12(e.s1) +
+                  " to " +
+                  t12(e.s2),
+              ),
+            { a: 200 },
+          ) +
+          tbl(W1, [hd, ...dr]) +
+          p("", { a: 200 }) +
+          tbl(W2, tot, { jr: 1 }) +
+          p("", { a: 1100 }) +
+          tbl([4419, 1000, 4219], [sg]);
+        const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+        const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
+        return zip([
+          [
+            "[Content_Types].xml",
+            `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
+          ],
+          [
+            "_rels/.rels",
+            `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+          ],
+          [
+            "word/_rels/document.xml.rels",
+            `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+          ],
+          ["word/document.xml", doc],
+          ["word/styles.xml", styles],
+        ]);
+      }
+      let pend = null;
+      async function dl(name, data) {
+        let d = null;
+        try {
+          d = window.claude && (await claude.use("downloads"));
+        } catch (e) {}
+        if (d) {
+          try {
+            await d.save({ filename: name, data });
+          } catch (x) {
+            if (!x || x.code !== "declined")
+              alert("The file could not be saved.");
+          }
+          return;
+        }
+        pend = { bl: data instanceof Blob ? data : new Blob([data]), name };
+        await outFile();
+      }
+      async function outFile() {
+        const { bl, name } = pend;
+        $("#dlb").hidden = true;
+        if (matchMedia("(pointer:coarse)").matches) {
+          try {
+            const f = new File([bl], name, {
+              type: bl.type || "application/octet-stream",
+            });
+            if (navigator.canShare && navigator.canShare({ files: [f] })) {
+              await navigator.share({ files: [f], title: name });
+              return;
+            }
+          } catch (e) {
+            if (e && e.name === "AbortError") return;
+          }
+        }
+        const u = URL.createObjectURL(bl),
+          a = document.createElement("a");
+        a.href = u;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 30000);
+        $("#dlbm").textContent =
+          "File ready. If nothing was saved, tap Save again, or open this page in Chrome or Safari (not inside Facebook or Messenger).";
+        $("#dlb").hidden = false;
+      }
+      document.addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-a]");
+        if (!b) return;
+        const a = b.dataset.a,
+          e = find(b.dataset.e);
+        if (a === "addEmp") {
+          const n = $("#nm").value.trim(),
+            id = ($("#eid").value || uid()).trim(),
+            r = parseFloat($("#rt").value);
+          if (!n || !id || !(r >= 0)) {
+            alert("Enter an employee name, employee ID, and a rate per day.");
+            return;
+          }
+          if (S.emps.some((e) => e.id.toLowerCase() === id.toLowerCase())) {
+            alert("Employee ID must be unique.");
+            return;
+          }
+          S.emps.push({
+            id: id,
+            name: n,
+            classification: $("#cls").value || "LABOR",
+            status: $("#estatus").value || "ACTIVE",
+            rate: r,
+            s1: $("#s1").value || "08:00",
+            s2: $("#s2").value || "17:00",
+            days: [],
+            ded: {},
+            caRecords: [],
+          });
+          $("#nm").value = "";
+          $("#eid").value = "";
+          $("#rt").value = "";
+        } else if (a === "addDay") {
+          const g = (k) =>
+            document.querySelector(`[data-e="${e.id}"][data-ef="${k}"]`).value;
+          if (!g("date") || !g("in") || !g("out")) {
+            alert("Fill in the date, time in and time out.");
+            return;
+          }
+          e.days.push({
+            id: uid(),
+            date: g("date"),
+            in: g("in"),
+            lo: g("lo"),
+            li: g("li"),
+            out: g("out"),
+            ot: +g("ot") || 0,
+            rem: g("rem"),
+            attendanceType: "FULL DAY",
+            classification: e.classification || "LABOR",
+            status: "SUBMITTED",
+            submittedAt: new Date().toISOString(),
+          });
+          save();
+          render();
+          return;
+        } else if (a === "delDay") {
+          e.days = e.days.filter((d) => d.id !== b.dataset.d);
+        } else if (a === "gen") {
+          open(e, false, false);
+          return;
+        } else if (a === "openDtr") {
+          dtrEmployeeId = e.id;
+          showTab("dtr");
+          return;
+        } else if (a === "printDtr") {
+          document.body.classList.add("dtr-print");
+          window.print();
+          setTimeout(() => document.body.classList.remove("dtr-print"), 500);
+          return;
+        } else if (a === "editEmp") {
+          const n = prompt("Employee name", e.name);
+          if (n === null) return;
+          const id = prompt("Employee ID", e.id);
+          if (id === null) return;
+          if (
+            S.emps.some(
+              (x) =>
+                x.id !== e.id && x.id.toLowerCase() === id.trim().toLowerCase(),
+            )
+          ) {
+            alert("Employee ID must be unique.");
+            return;
+          }
+          const r = parseFloat(prompt("Rate per day", e.rate)),
+            c = prompt(
+              "Classification (LABOR or SKILL)",
+              e.classification || "LABOR",
+            ),
+            st = prompt("Status (ACTIVE or INACTIVE)", e.status || "ACTIVE"),
+            t = /^\d\d:\d\d$/,
+            s1 = prompt("Shift start (HH:MM)", e.s1),
+            s2 = prompt("Shift end (HH:MM)", e.s2);
+          if (n.trim()) e.name = n.trim();
+          if (id.trim()) e.id = id.trim();
+          if (r >= 0) e.rate = r;
+          if (c && /^(LABOR|SKILL)$/i.test(c.trim()))
+            e.classification = c.trim().toUpperCase();
+          if (st && /^(ACTIVE|INACTIVE)$/i.test(st.trim()))
+            e.status = st.trim().toUpperCase();
+          if (t.test(s1 || "")) e.s1 = s1;
+          if (t.test(s2 || "")) e.s2 = s2;
+        } else if (a === "toggleStatus") {
+          e.status = e.status === "INACTIVE" ? "ACTIVE" : "INACTIVE";
+        } else if (a === "delEmp") {
+          if (!confirm("Delete " + e.name + " and all their days?")) return;
+          S.emps = S.emps.filter((x) => x.id !== e.id);
+        } else if (a === "theme") {
+          setTheme(
+            document.documentElement.dataset.theme === "dark"
+              ? "light"
+              : "dark",
+          );
+          return;
+        } else if (a === "addCA") {
+          const v = parseFloat(prompt("Cash advance amount (₱) for " + e.name));
+          if (!(v > 0) || !isFinite(v)) {
+            alert("Enter a valid positive cash advance amount.");
+            return;
+          }
+          e.cab = (e.cab || 0) + v;
+          e.caRecords = e.caRecords || [];
+          e.caRecords.push({
+            id: uid(),
+            amount: v,
+            date: ld(new Date()),
+            deducted: 0,
+          });
+          save();
+        } else if (a === "docx") {
+          let bl;
+          try {
+            bl = docxData(cur);
+          } catch (x) {
+            alert("The Word file could not be created.");
+            return;
+          }
+          dl(
+            (cur.name || "payslip").replace(/\s+/g, "-") +
+              "-payslip-" +
+              iso(new Date()) +
+              ".docx",
+            bl,
+          );
+          return;
+        } else if (a === "dlagain") {
+          if (pend) outFile();
+          return;
+        } else if (a === "print") {
+          window.print();
+          return;
+        } else if (a === "close") {
+          $("#modal").classList.remove("on");
+          return;
+        } else if (a === "save") {
+          const x = cur;
+          const ca = +x.ded.ca || 0;
+          if (ca < 0 || ca > (x.cab || 0)) {
+            alert(
+              "Cash advance deduction cannot be negative or exceed the outstanding balance.",
+            );
+            return;
+          }
+          S.hist.push({
+            id: uid(),
+            name: x.name,
+            classification: x.classification || "LABOR",
+            rate: x.rate,
+            s1: x.s1,
+            s2: x.s2,
+            days: JSON.parse(JSON.stringify(x.days)),
+            ded: Object.assign({}, x.ded),
+          });
+          x.cab = Math.max(0, (x.cab || 0) - ca);
+          if (ca > 0 && x.caRecords) {
+            let remaining = ca;
+            for (const r of x.caRecords) {
+              if (remaining <= 0) break;
+              const outstanding = Math.max(0, r.amount - (r.deducted || 0));
+              const applied = Math.min(outstanding, remaining);
+              r.deducted = (r.deducted || 0) + applied;
+              remaining -= applied;
+            }
+          }
+          x.days = [];
+          x.ded = {};
+          $("#modal").classList.remove("on");
+        } else if (a === "csv") {
+          dl(
+            (cur.name || "payroll").replace(/\s+/g, "-") + "-salary.csv",
+            csv([cur]),
+          );
+          return;
+        } else if (a === "hcsv") {
+          dl("saved-weeks.csv", csv(S.hist));
+          return;
+        } else if (a === "hview") {
+          open(
+            S.hist.find((h) => h.id === b.dataset.h),
+            true,
+            false,
+          );
+          return;
+        } else if (a === "hdel") {
+          if (!confirm("Delete this saved week?")) return;
+          S.hist = S.hist.filter((h) => h.id !== b.dataset.h);
+        } else if (a === "tab") {
+          showTab(b.dataset.t);
+          return;
+        } else if (a === "openAttendance") {
+          openAttendance(e);
+          return;
+        } else if (a === "submitAttendance") {
+          submitAttendance();
+          return;
+        } else if (a === "closeAttendance") {
+          attendanceDraft = null;
+          $("#attform").hidden = true;
+          $("#attform").innerHTML = "";
+          return;
+        } else if (a === "backup") {
+          dl(
+            "payroll-backup-" + iso(new Date()) + ".json",
+            JSON.stringify({
+              schemaVersion: 2,
+              emps: S.emps,
+              hist: S.hist,
+              caRecords: S.emps.flatMap((e) => e.caRecords || []),
+            }),
+          );
+          return;
+        } else if (a === "reset") {
+          if (b.dataset.arm !== "1") {
+            b.dataset.arm = "1";
+            b.textContent = "Tap again to delete everything";
+            setTimeout(() => {
+              b.dataset.arm = "";
+              b.textContent = "Delete all data";
+            }, 4000);
+            return;
+          }
+          S = { emps: [], hist: [] };
+          cur = null;
+          last = null;
+          b.dataset.arm = "";
+          b.textContent = "Delete all data";
+        } else if (a === "restore") {
+          $("#rf").click();
+          return;
+        }
+        save();
+        render();
+        renderAtt();
+      });
+      document.addEventListener("change", (ev) => {
+        const i = ev.target;
+        if (i.dataset.ef) {
+          const e = find(i.dataset.e);
+          if (i.dataset.ef === "in" || i.dataset.ef === "out") {
+            const g = (k) =>
+              document.querySelector(`[data-e="${e.id}"][data-ef="${k}"]`);
+            g("ot").value = otAuto(e, g("in").value, g("out").value);
+          }
+          return;
+        }
+        if (i.dataset.f) {
+          const e = find(i.dataset.e),
+            d = e && e.days.find((x) => x.id === i.dataset.d);
+          if (!d) return;
+          d[i.dataset.f] = i.value;
+          if (i.dataset.f === "in" || i.dataset.f === "out")
+            d.ot = otAuto(e, d.in, d.out);
+          save();
+          render();
+        }
+      });
+      document.addEventListener("input", (ev) => {
+        const i = ev.target;
+        if (i.dataset.dk && cur) {
+          let v = Math.max(0, +i.value || 0);
+          if (i.dataset.dk === "ca") {
+            v = Math.min(v, cur.cab || 0);
+            i.value = v || "";
+          }
+          cur.ded[i.dataset.dk] = v;
+          $("#sheet").innerHTML = sheet(cur);
+        }
+      });
+      $("#rf").addEventListener("change", (ev) => {
+        const f = ev.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const j = JSON.parse(r.result);
+            if (!j || !Array.isArray(j.emps) || !Array.isArray(j.hist || []))
+              throw 0;
+            if (!confirm("Replace current data with this backup?")) return;
+            try {
+              localStorage.setItem("emp8_recovery_backup", JSON.stringify(S));
+            } catch (e) {}
+            S = clean(j);
+            S.version = 2;
+            save();
+            render();
+            alert(
+              "Backup restored successfully. A recovery copy of the previous data was saved automatically.",
+            );
+          } catch (e) {
+            alert(
+              "This file is not a valid payroll backup. Current data was not changed.",
+            );
+          }
+        };
+        r.readAsText(f);
+        ev.target.value = "";
+      });
+      function setTheme(t) {
+        document.documentElement.dataset.theme = t;
+        try {
+          localStorage.setItem("emp7theme", t);
+        } catch (e) {}
+        $("#tb").textContent = t === "dark" ? "Light mode" : "Dark mode";
+      }
+      let th = null;
+      try {
+        th = localStorage.getItem("emp7theme");
+      } catch (e) {}
+      setTheme(
+        th ||
+          (matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light"),
+      );
+      render();
+    </script>
+  </body>
+</html>
