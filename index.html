@@ -474,18 +474,6 @@
         border-radius: 8px;
         padding: 10px;
       }
-      .payout-warning {
-        background: #fff3d6;
-        border: 1px solid #d3a83c;
-        color: #2b2100;
-        border-radius: 8px;
-        padding: 10px 12px;
-        margin: 10px 0;
-      }
-      .payout-warning strong {
-        display: block;
-        margin-bottom: 3px;
-      }
       .payout-section {
         margin-top: 18px;
       }
@@ -536,15 +524,6 @@
         margin-top: 8px;
         padding-top: 8px;
         font-size: 18px;
-      }
-      .payout-exclusions {
-        margin-top: 12px;
-        font-size: 12.5px;
-        color: #444;
-      }
-      .payout-exclusions ul {
-        margin: 5px 0 0;
-        padding-left: 20px;
       }
       @page {
         size: A4 portrait;
@@ -1206,33 +1185,12 @@
           .map(([period, count]) => ({ period, count }))
           .sort((a, b) => a.period.localeCompare(b.period));
       }
-      function payoutAmbiguousPeriods(candidates) {
-        const ambiguous = new Set();
-        candidates.forEach((a, ai) => {
-          const pa = payoutPeriodParts(a.period);
-          if (!pa) return;
-          candidates.forEach((b, bi) => {
-            if (ai === bi) return;
-            const pb = payoutPeriodParts(b.period);
-            if (pb && pa.start <= pb.end && pb.start <= pa.end)
-              ambiguous.add(a.period);
-          });
-        });
-        return ambiguous;
-      }
       function payoutNameFrom(h, raw) {
         if (raw && Object.prototype.hasOwnProperty.call(raw, "name")) {
           if (typeof raw.name !== "string") return "";
           return raw.name.trim();
         }
         return typeof h.name === "string" ? h.name.trim() : "";
-      }
-      function payoutIdFrom(h, raw) {
-        if (raw && Object.prototype.hasOwnProperty.call(raw, "id")) {
-          if (typeof raw.id !== "string") return "";
-          return raw.id.trim();
-        }
-        return typeof h.id === "string" ? h.id.trim() : "";
       }
       function payoutClassificationFrom(raw) {
         if (!raw || typeof raw.classification !== "string") return "";
@@ -1275,94 +1233,43 @@
       let payoutPeriod = "";
       function payoutBuild(period) {
         const candidates = payoutPeriods();
-        const ambiguous = payoutAmbiguousPeriods(candidates);
         const records = [];
-        const warnings = [];
         const periodParts = payoutPeriodParts(period);
 
-        if (!periodParts) {
-          warnings.push("No valid payroll period is available.");
+        if (!periodParts)
           return {
             candidates,
-            ambiguous,
             labor: [],
             skill: [],
             laborCents: 0,
             skillCents: 0,
             grandCents: 0,
-            warnings,
+            hasRecords: false,
           };
-        }
-        if (ambiguous.has(period)) {
-          warnings.push(
-            "The selected payroll period overlaps another saved date range. Ambiguous saved records are excluded.",
-          );
-        }
 
         S.hist.forEach((h, index) => {
           const raw = rawEmp8History[index] || null;
           const recordPeriod = payoutPeriodForSnapshot(h, raw);
           if (recordPeriod !== period) return;
-          records.push({ h, raw, index });
-        });
-
-        const duplicateIds = new Map();
-        records.forEach((record) => {
-          const id = payoutIdFrom(record.h, record.raw);
-          if (id) duplicateIds.set(id, (duplicateIds.get(id) || 0) + 1);
+          records.push({ h, raw });
         });
 
         const labor = [];
         const skill = [];
+        const seenRecords = new Set();
         records.forEach((record) => {
-          const { h, raw, index } = record;
+          const { h, raw } = record;
           const name = payoutNameFrom(h, raw);
-          const id = payoutIdFrom(h, raw);
           const classification = payoutClassificationFrom(raw);
-          const label = name || "Unnamed employee";
+          const uniqueRecordId =
+            typeof h.id === "string" ? h.id.trim() : "";
+          if (uniqueRecordId && seenRecords.has(uniqueRecordId)) return;
+          if (uniqueRecordId) seenRecords.add(uniqueRecordId);
 
-          if (ambiguous.has(period)) {
-            warnings.push(
-              `Excluded ${name || "unnamed employee"}: payroll period is ambiguous.`,
-            );
-            return;
-          }
-          if (!name) {
-            warnings.push(
-              `Excluded saved record ${index + 1}: employee name is missing or invalid.`,
-            );
-            return;
-          }
-          if (!id) {
-            warnings.push(`Excluded ${label}: employee ID is missing or invalid.`);
-            return;
-          }
-          if (!classification) {
-            warnings.push(
-              `Excluded ${label}: employee classification is missing or invalid.`,
-            );
-            return;
-          }
-          if (payoutHasPendingDay(h, raw)) {
-            warnings.push(
-              `Excluded ${label}: saved history contains PENDING attendance entries and is incomplete.`,
-            );
-            return;
-          }
-          if ((duplicateIds.get(id) || 0) > 1) {
-            warnings.push(
-              `Excluded ${label}: duplicate employee ID ${id} exists in this payroll period.`,
-            );
-            return;
-          }
+          if (!name || !classification || payoutHasPendingDay(h, raw)) return;
           const cents = payoutNetCents(h);
-          if (cents === null) {
-            warnings.push(
-              `Excluded ${label}: saved net salary is missing or invalid.`,
-            );
-            return;
-          }
-          const entry = { name, id, cents };
+          if (cents === null) return;
+          const entry = { name, cents };
           if (classification === "LABOR") labor.push(entry);
           else skill.push(entry);
         });
@@ -1385,13 +1292,12 @@
 
         return {
           candidates,
-          ambiguous,
           labor,
           skill,
           laborCents,
           skillCents,
           grandCents,
-          warnings,
+          hasRecords: records.length > 0,
         };
       }
       function payoutSectionMarkup(title, list, subtotalLabel, subtotalCents) {
@@ -1402,50 +1308,56 @@
                   `<tr><td>${index + 1}</td><td>${esc(item.name)}</td><td>${payoutCentsMoney(item.cents)}</td></tr>`,
               )
               .join("")
-          : '<tr><td colspan="3" class="empty">No confirmed saved records.</td></tr>';
-        return `<section class="payout-section"><h2>${title}</h2><table><thead><tr><th>No.</th><th>Employee Name</th><th>Net Salary Payable</th></tr></thead><tbody>${rows}</tbody></table><div class="payout-subtotal">${subtotalLabel}: ${payoutCentsMoney(subtotalCents)}</div></section>`;
+          : "";
+        return `<section class="payout-section"><h2>${title}</h2><table><thead><tr><th>No.</th><th>Employee Name</th><th>Net Salary</th></tr></thead><tbody>${rows}</tbody></table><div class="payout-subtotal">${subtotalLabel}: ${payoutCentsMoney(subtotalCents)}</div></section>`;
       }
       function renderPayout() {
         const candidates = payoutPeriods();
         if (!payoutPeriod && candidates.length)
-          payoutPeriod = candidates[0].period;
+          payoutPeriod = candidates[candidates.length - 1].period;
         if (payoutPeriod && !candidates.some((x) => x.period === payoutPeriod))
-          payoutPeriod = candidates[0] ? candidates[0].period : "";
+          payoutPeriod = candidates.length
+            ? candidates[candidates.length - 1].period
+            : "";
 
-        const ambiguous = payoutAmbiguousPeriods(candidates);
         $("#payoutPeriod").innerHTML = candidates.length
           ? candidates
-              .map(
-                ({ period, count }) =>
-                  `<option value="${esc(period)}" ${period === payoutPeriod ? "selected" : ""}>${esc(period)} (${count} saved record${count === 1 ? "" : "s"})${ambiguous.has(period) ? " - AMBIGUOUS" : ""}</option>`,
+              .map(({ period }) =>
+                `<option value="${esc(period)}" ${period === payoutPeriod ? "selected" : ""}>${esc(period)}</option>`,
               )
               .join("")
           : '<option value="">No saved payroll periods</option>';
 
         const data = payoutBuild(payoutPeriod);
-        const warningMarkup =
-          `<div class="payout-warning"><strong>COMPLETENESS NOT VERIFIED</strong>The application does not have a reliable historical required-employee roster. This report lists only validated saved payout records and does not verify that every required employee has been accounted for.</div>` +
-          (data.warnings.length
-            ? `<div class="payout-warning"><strong>EXCLUDED OR INCOMPLETE RECORDS</strong><ul>${data.warnings.map((warning) => `<li>${esc(warning)}</li>`).join("")}</ul></div>`
-            : "");
+        const header =
+          `<header class="payout-header"><h2>NET SALARY SUMMARY</h2>` +
+          (payoutPeriod
+            ? `<div class="payout-meta">Payroll Period: ${esc(payoutPeriod)}</div>`
+            : "") +
+          `<div class="payout-meta">Date Generated: ${esc(new Date().toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }))}</div></header>`;
+        if (!data.hasRecords) {
+          $("#payoutReport").innerHTML =
+            header +
+            '<p class="empty">No saved payroll records available.</p>';
+          return;
+        }
         const labor = payoutSectionMarkup(
           "LABOR EMPLOYEES",
           data.labor,
-          "TOTAL LABOR PAYOUT",
+          "TOTAL LABOR NET SALARY",
           data.laborCents,
         );
         const skill = payoutSectionMarkup(
           "SKILL EMPLOYEES",
           data.skill,
-          "TOTAL SKILL PAYOUT",
+          "TOTAL SKILL NET SALARY",
           data.skillCents,
         );
         $("#payoutReport").innerHTML =
-          `<header class="payout-header"><h2>SAVED PAYOUT SUMMARY</h2><div class="payout-meta">Payroll Period: ${esc(payoutPeriod || "No period selected")}</div><div class="payout-meta">Date Generated: ${esc(new Date().toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }))}</div></header>` +
-          warningMarkup +
+          header +
           labor +
           skill +
-          `<section class="payout-grand"><h2>GRAND TOTAL PAYOUT</h2><div class="payout-grand-row"><span>LABOR TOTAL:</span><span>${payoutCentsMoney(data.laborCents)}</span></div><div class="payout-grand-row"><span>SKILL TOTAL:</span><span>${payoutCentsMoney(data.skillCents)}</span></div><div class="payout-grand-row cash"><span>TOTAL CASH REQUIRED:</span><span>${payoutCentsMoney(data.grandCents)}</span></div></section>`;
+          `<section class="payout-grand"><h2>COMBINED NET SALARY</h2><div class="payout-grand-row"><span>LABOR TOTAL:</span><span>${payoutCentsMoney(data.laborCents)}</span></div><div class="payout-grand-row"><span>SKILL TOTAL:</span><span>${payoutCentsMoney(data.skillCents)}</span></div><div class="payout-grand-row cash"><span>GRAND TOTAL NET SALARY:</span><span>${payoutCentsMoney(data.grandCents)}</span></div></section>`;
       }
       function payoutDocxData(period, data) {
         const X = (value) =>
@@ -1462,15 +1374,11 @@
           `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${p(r(text, bold), false)}</w:tc>`;
         const table = (title, list, subtotalLabel, subtotalCents) => {
           const rows = [
-            `<w:tr>${cell("No.", 700, true)}${cell("Employee Name", 6500, true)}${cell("Net Salary Payable", 2500, true)}</w:tr>`,
-            ...(list.length
-              ? list.map(
-                  (item, index) =>
-                    `<w:tr>${cell(String(index + 1), 700)}${cell(item.name, 6500)}${cell(payoutCentsMoney(item.cents), 2500)}</w:tr>`,
-                )
-              : [
-                  `<w:tr>${cell("No confirmed saved records.", 9700)}</w:tr>`,
-                ]),
+            `<w:tr>${cell("No.", 700, true)}${cell("Employee Name", 6500, true)}${cell("Net Salary", 2500, true)}</w:tr>`,
+            ...list.map(
+              (item, index) =>
+                `<w:tr>${cell(String(index + 1), 700)}${cell(item.name, 6500)}${cell(payoutCentsMoney(item.cents), 2500)}</w:tr>`,
+            ),
           ];
           return (
             p(r(title, true, 24)) +
@@ -1478,21 +1386,42 @@
             p(r(subtotalLabel + ": " + payoutCentsMoney(subtotalCents), true, 22), true)
           );
         };
-        const body =
-          p(r("SAVED PAYOUT SUMMARY", true, 36)) +
-          p(r("Payroll Period: " + (period || "No period selected"), true)) +
-          p(r("Date Generated: " + new Date().toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }))) +
-          p(r("COMPLETENESS NOT VERIFIED", true, 22)) +
-          p(r("The application does not have a reliable historical required-employee roster. This report lists only validated saved payout records.")) +
-          (data.warnings.length
-            ? p(r("Excluded or incomplete records: " + data.warnings.join(" | "), false))
-            : "") +
-          table("LABOR EMPLOYEES", data.labor, "TOTAL LABOR PAYOUT", data.laborCents) +
-          table("SKILL EMPLOYEES", data.skill, "TOTAL SKILL PAYOUT", data.skillCents) +
-          p(r("GRAND TOTAL PAYOUT", true, 28)) +
-          p(r("LABOR TOTAL: " + payoutCentsMoney(data.laborCents), true), true) +
-          p(r("SKILL TOTAL: " + payoutCentsMoney(data.skillCents), true), true) +
-          p(r("TOTAL CASH REQUIRED: " + payoutCentsMoney(data.grandCents), true, 24), true);
+        const dateGenerated = new Date().toLocaleDateString("en-PH", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        });
+        const header =
+          p(r("NET SALARY SUMMARY", true, 36)) +
+          (period ? p(r("Payroll Period: " + period, true)) : "") +
+          p(r("Date Generated: " + dateGenerated));
+        const body = !data.hasRecords
+          ? header + p(r("No saved payroll records available."))
+          : header +
+            table(
+              "LABOR EMPLOYEES",
+              data.labor,
+              "TOTAL LABOR NET SALARY",
+              data.laborCents,
+            ) +
+            table(
+              "SKILL EMPLOYEES",
+              data.skill,
+              "TOTAL SKILL NET SALARY",
+              data.skillCents,
+            ) +
+            p(r("COMBINED NET SALARY", true, 28)) +
+            p(r("LABOR TOTAL: " + payoutCentsMoney(data.laborCents), true), true) +
+            p(r("SKILL TOTAL: " + payoutCentsMoney(data.skillCents), true), true) +
+            p(
+              r(
+                "GRAND TOTAL NET SALARY: " +
+                  payoutCentsMoney(data.grandCents),
+                true,
+                24,
+              ),
+              true,
+            );
         const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
         const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
         return zip([
@@ -1502,6 +1431,17 @@
           ["word/document.xml", doc],
           ["word/styles.xml", styles],
         ]);
+      }
+      function refreshPayout(resetPeriod) {
+        try {
+          const rawState = JSON.parse(localStorage.getItem("emp8") || "null");
+          rawEmp8History =
+            rawState && Array.isArray(rawState.hist) ? rawState.hist : [];
+        } catch (e) {
+          rawEmp8History = [];
+        }
+        if (resetPeriod) payoutPeriod = "";
+        renderPayout();
       }
       function showTab(t) {
         ["pay", "hist", "att", "dtr"].forEach((k) => {
@@ -1943,15 +1883,7 @@
         const a = b.dataset.a,
           e = find(b.dataset.e);
         if (a === "openPayout") {
-          try {
-            const rawState = JSON.parse(localStorage.getItem("emp8") || "null");
-            rawEmp8History =
-              rawState && Array.isArray(rawState.hist) ? rawState.hist : [];
-          } catch (e) {
-            rawEmp8History = [];
-          }
-          payoutPeriod = "";
-          renderPayout();
+          refreshPayout(true);
           $("#payout").classList.add("on");
           return;
         } else if (a === "printPayout") {
@@ -2222,6 +2154,7 @@
         save();
         render();
         renderAtt();
+        if ($("#payout").classList.contains("on")) refreshPayout(false);
       });
       document.addEventListener("change", (ev) => {
         const i = ev.target;
