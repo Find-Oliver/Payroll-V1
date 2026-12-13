@@ -968,7 +968,10 @@
       </div>
       <div class="week-settings">
         <label
-          >Week starts on<select id="weekStartsOn">
+          >Week (Sun to Sat, cut-off Saturday)<select
+            id="weekStartsOn"
+            disabled
+          >
             <option value="1">Monday</option>
             <option value="2">Tuesday</option>
             <option value="3">Wednesday</option>
@@ -1118,7 +1121,9 @@
           localStorage.setItem("emp8", JSON.stringify(S));
         } catch (e) {}
       };
-      const uid = () => Math.random().toString(36).slice(2, 9);
+      function uid() {
+        return Math.random().toString(36).slice(2, 9);
+      }
       const esc = (s) =>
         String(s == null ? "" : s).replace(
           /[&<>"]/g,
@@ -1130,7 +1135,15 @@
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         });
-      const iso = (d) => d.toISOString().slice(0, 10);
+      function iso(d) {
+        return (
+          String(d.getFullYear()).padStart(4, "0") +
+          "-" +
+          String(d.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(d.getDate()).padStart(2, "0")
+        );
+      }
       function parseIsoDate(s) {
         return /^\d{4}-\d{2}-\d{2}$/.test(s || "")
           ? new Date(s + "T00:00:00")
@@ -1186,8 +1199,9 @@
       function nextDate(e) {
         const l = e.days[e.days.length - 1];
         if (!l || !l.date) return iso(new Date());
-        const d = new Date(l.date + "T00:00:00Z");
-        d.setUTCDate(d.getUTCDate() + 1);
+        const d = parseIsoDate(l.date);
+        if (!d) return iso(new Date());
+        d.setDate(d.getDate() + 1);
         return iso(d);
       }
       function hrs(d) {
@@ -1620,18 +1634,26 @@
             });
             return o;
           };
-        const storedWeek = j && j.week && typeof j.week === "object" ? j.week : {};
-        const startsOn =
-          /^(?:0|1|2|3|4|5|6)$/.test(String(storedWeek.startsOn))
-            ? Number(storedWeek.startsOn)
-            : 1;
-        const defaultWeekStart = weekStartForDate(new Date(), startsOn);
+        const storedWeek =
+          j && j.week && typeof j.week === "object" ? j.week : {};
+        const startsOn = 0;
+        const unsavedDates = (j && Array.isArray(j.emps) ? j.emps : [])
+          .flatMap((e) => (Array.isArray(e.days) ? e.days : []))
+          .map((d) => D(d.date))
+          .filter(Boolean)
+          .sort();
+        const migrationDate = unsavedDates[0]
+          ? parseIsoDate(unsavedDates[0])
+          : new Date();
+        const defaultWeekStart = weekStartForDate(migrationDate, startsOn);
+        const storedStart = D(storedWeek.start);
         const r = {
           version: Number(j && j.version) || 1,
           week: {
             start:
-              D(storedWeek.start) ||
-              defaultWeekStart,
+              storedStart
+                ? weekStartForDate(parseIsoDate(storedStart), startsOn)
+                : defaultWeekStart,
             startsOn,
             autoClose:
               storedWeek.autoClose === undefined
@@ -3033,8 +3055,8 @@
             emps: [],
             hist: [],
             week: {
-              start: weekStartForDate(new Date(), 1),
-              startsOn: 1,
+              start: weekStartForDate(new Date(), 0),
+              startsOn: 0,
               autoClose: true,
               closedWeeks: [],
             },
@@ -3089,8 +3111,8 @@
         }
       });
       $("#weekStartsOn").addEventListener("change", (ev) => {
-        S.week.startsOn = Number(ev.target.value);
-        S.week.start = weekStartForDate(new Date(), S.week.startsOn);
+        S.week.startsOn = 0;
+        S.week.start = weekStartForDate(new Date(), 0);
         save();
         render();
         renderPayout();
