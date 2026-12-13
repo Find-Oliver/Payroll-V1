@@ -627,9 +627,9 @@
                 placeholder="500"
             /></label>
             <label
-              >Shift start<input id="s1" type="time" value="08:00"
+              >Shift start<input id="s1" type="time" value="07:00"
             /></label>
-            <label>Shift end<input id="s2" type="time" value="17:00" /></label>
+            <label>Shift end<input id="s2" type="time" value="16:00" /></label>
             <label
               >Classification<select id="cls">
                 <option>LABOR</option>
@@ -758,10 +758,24 @@
         if (b < a) b += 1440;
         return Math.round((Math.max(0, b - mins(e.s2)) / 60) * 100) / 100;
       }
-      const late = (e, d) => (d.in ? Math.max(0, mins(d.in) - mins(e.s1)) : 0);
+      const late = (e, d) => {
+        if (!d.in) return 0;
+        const expectedStart =
+          d.attendanceType === "HALF DAY" && d.session === "PM"
+            ? "13:00"
+            : e.s1;
+        return Math.max(0, mins(d.in) - mins(expectedStart));
+      };
       const under = (e, d) =>
         d.in && d.out && mins(d.out) >= mins(d.in)
-          ? Math.max(0, mins(e.s2) - mins(d.out))
+          ? Math.max(
+              0,
+              mins(
+                d.attendanceType === "HALF DAY" && d.session === "AM"
+                  ? "12:00"
+                  : e.s2,
+              ) - mins(d.out),
+            )
           : 0;
       function calc(e) {
         const payrollDays = (e.days || []).filter(
@@ -949,8 +963,14 @@
                 .map((d) => {
                   const type =
                     d.attendanceType === "HALF DAY" ? "HALF DAY" : "FULL DAY";
+                  const session =
+                    type === "HALF DAY" && d.session === "AM"
+                      ? " (Morning)"
+                      : type === "HALF DAY" && d.session === "PM"
+                        ? " (Afternoon)"
+                        : "";
                   const pay = e.rate * (type === "HALF DAY" ? 0.5 : 1);
-                  return `<tr><td>${esc(fd(d.date))}</td><td>${esc(t12(d.in))}</td><td>${esc(t12(d.lo))}</td><td>${esc(t12(d.li))}</td><td>${esc(t12(d.out))}</td><td>${type}</td><td>${late(e, d)} min</td><td>${money(pay)}</td><td>${esc(d.status || "LEGACY")}</td></tr>`;
+                  return `<tr><td>${esc(fd(d.date))}</td><td>${esc(t12(d.in))}</td><td>${esc(t12(d.lo))}</td><td>${esc(t12(d.li))}</td><td>${esc(t12(d.out))}</td><td>${type}${esc(session)}</td><td>${late(e, d)} min</td><td>${money(pay)}</td><td>${esc(d.status || "LEGACY")}</td></tr>`;
                 })
                 .join("")
             : '<tr><td colspan="9" class="empty">No submitted attendance records in this period.</td></tr>'
@@ -1107,6 +1127,11 @@
             rem: X(d.rem),
             attendanceType:
               d.attendanceType === "HALF DAY" ? "HALF DAY" : "FULL DAY",
+            session:
+              d.attendanceType === "HALF DAY" &&
+              (d.session === "AM" || d.session === "PM")
+                ? d.session
+                : "",
             classification: d.classification === "SKILL" ? "SKILL" : "LABOR",
             status: d.status === "SUBMITTED" ? "SUBMITTED" : "LEGACY",
             submittedAt: X(d.submittedAt),
@@ -1115,12 +1140,13 @@
             e = e || {};
             const o = {
               id: X(e.id).trim() || uid(),
+              employeeId: X(e.employeeId).trim(),
               name: X(e.name),
               classification: e.classification === "SKILL" ? "SKILL" : "LABOR",
               status: e.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
               rate: N(e.rate),
-              s1: T(e.s1) || "08:00",
-              s2: T(e.s2) || "17:00",
+              s1: T(e.s1) || "07:00",
+              s2: T(e.s2) || "16:00",
               cab: N(e.cab),
               caRecords: Array.isArray(e.caRecords)
                 ? e.caRecords
@@ -1212,12 +1238,7 @@
       }
       function payoutNetCents(h) {
         const net = calc(h).net;
-        if (
-          typeof net !== "number" ||
-          !Number.isFinite(net) ||
-          net < 0
-        )
-          return null;
+        if (typeof net !== "number" || !Number.isFinite(net)) return null;
         const cents = Math.round((net + Number.EPSILON) * 100);
         return Number.isSafeInteger(cents) ? cents : null;
       }
@@ -1245,6 +1266,22 @@
             skillCents: 0,
             grandCents: 0,
             hasRecords: false,
+            laborHeadcount: 0,
+            skillHeadcount: 0,
+            laborBasicCents: 0,
+            skillBasicCents: 0,
+            laborOtCents: 0,
+            skillOtCents: 0,
+            laborGrossCents: 0,
+            skillGrossCents: 0,
+            laborDeductionsCents: 0,
+            skillDeductionsCents: 0,
+            laborNetCents: 0,
+            skillNetCents: 0,
+            grandBasicCents: 0,
+            grandOtCents: 0,
+            grandGrossCents: 0,
+            grandDeductionsCents: 0,
           };
 
         S.hist.forEach((h, index) => {
@@ -1261,34 +1298,70 @@
           const { h, raw } = record;
           const name = payoutNameFrom(h, raw);
           const classification = payoutClassificationFrom(raw);
+          const status =
+            raw && typeof raw.status === "string"
+              ? raw.status.trim().toUpperCase()
+              : h.status || "ACTIVE";
           const uniqueRecordId =
             typeof h.id === "string" ? h.id.trim() : "";
           if (uniqueRecordId && seenRecords.has(uniqueRecordId)) return;
           if (uniqueRecordId) seenRecords.add(uniqueRecordId);
 
-          if (!name || !classification || payoutHasPendingDay(h, raw)) return;
-          const cents = payoutNetCents(h);
-          if (cents === null) return;
-          const entry = { name, cents };
+          if (
+            !name ||
+            !classification ||
+            status !== "ACTIVE" ||
+            payoutHasPendingDay(h, raw)
+          )
+            return;
+          const c = calc(h);
+          if (!c.n) return;
+          const entry = {
+            employeeId: h.employeeId || h.id || "",
+            name,
+            rate: h.rate,
+            fullDays: c.fullDays,
+            halfDays: c.halfDays,
+            otHrs: c.otHrs,
+            basicCents: Math.round((c.base + Number.EPSILON) * 100),
+            otCents: Math.round((c.ot + Number.EPSILON) * 100),
+            grossCents: Math.round((c.gross + Number.EPSILON) * 100),
+            lateCents: Math.round((c.lateDed + Number.EPSILON) * 100),
+            underCents: Math.round((c.underDed + Number.EPSILON) * 100),
+            cashAdvanceCents: Math.round(
+              ((c.x.ca || 0) + Number.EPSILON) * 100,
+            ),
+            otherCents: Math.round(((c.x.ox || 0) + Number.EPSILON) * 100),
+            deductionsCents: Math.round((c.tded + Number.EPSILON) * 100),
+            netCents: payoutNetCents(h),
+          };
+          if (
+            entry.netCents === null ||
+            !Number.isSafeInteger(entry.basicCents) ||
+            !Number.isSafeInteger(entry.otCents) ||
+            !Number.isSafeInteger(entry.grossCents) ||
+            !Number.isSafeInteger(entry.deductionsCents)
+          )
+            return;
           if (classification === "LABOR") labor.push(entry);
           else skill.push(entry);
         });
 
         labor.sort((a, b) => a.name.localeCompare(b.name, "en-PH"));
         skill.sort((a, b) => a.name.localeCompare(b.name, "en-PH"));
-        const laborCents = labor.reduce((sum, item) => sum + item.cents, 0);
-        const skillCents = skill.reduce((sum, item) => sum + item.cents, 0);
+        const sum = (list, key) =>
+          list.reduce((total, item) => total + item[key], 0);
+        const laborCents = sum(labor, "netCents");
+        const skillCents = sum(skill, "netCents");
         const grandCents = laborCents + skillCents;
-
-        S.emps.forEach((employee) => {
-          const pending = (employee.days || []).filter(
-            (day) => day && day.status === "PENDING",
-          );
-          if (pending.length)
-            warnings.push(
-              `Current attendance is pending for ${employee.name || "unnamed employee"} and is not included in saved payout totals.`,
-            );
-        });
+        const laborBasicCents = sum(labor, "basicCents");
+        const skillBasicCents = sum(skill, "basicCents");
+        const laborOtCents = sum(labor, "otCents");
+        const skillOtCents = sum(skill, "otCents");
+        const laborGrossCents = sum(labor, "grossCents");
+        const skillGrossCents = sum(skill, "grossCents");
+        const laborDeductionsCents = sum(labor, "deductionsCents");
+        const skillDeductionsCents = sum(skill, "deductionsCents");
 
         return {
           candidates,
@@ -1298,18 +1371,36 @@
           skillCents,
           grandCents,
           hasRecords: records.length > 0,
+          laborHeadcount: labor.length,
+          skillHeadcount: skill.length,
+          laborBasicCents,
+          skillBasicCents,
+          laborOtCents,
+          skillOtCents,
+          laborGrossCents,
+          skillGrossCents,
+          laborDeductionsCents,
+          skillDeductionsCents,
+          laborNetCents: laborCents,
+          skillNetCents: skillCents,
+          grandBasicCents: laborBasicCents + skillBasicCents,
+          grandOtCents: laborOtCents + skillOtCents,
+          grandGrossCents: laborGrossCents + skillGrossCents,
+          grandDeductionsCents:
+            laborDeductionsCents + skillDeductionsCents,
         };
       }
-      function payoutSectionMarkup(title, list, subtotalLabel, subtotalCents) {
+      function payoutSectionMarkup(title, list, subtotalLabel, totals) {
         const rows = list.length
           ? list
               .map(
                 (item, index) =>
-                  `<tr><td>${index + 1}</td><td>${esc(item.name)}</td><td>${payoutCentsMoney(item.cents)}</td></tr>`,
+                  `<tr><td>${index + 1}</td><td>${esc(item.employeeId)}</td><td>${esc(item.name)}</td><td>${payoutCentsMoney(Math.round(item.rate * 100))}</td><td>${item.fullDays}</td><td>${item.halfDays}</td><td>${item.otHrs}</td><td>${payoutCentsMoney(item.basicCents)}</td><td>${payoutCentsMoney(item.otCents)}</td><td>${payoutCentsMoney(item.grossCents)}</td><td>${payoutCentsMoney(item.lateCents)}</td><td>${payoutCentsMoney(item.underCents)}</td><td>${payoutCentsMoney(item.cashAdvanceCents)}</td><td>${payoutCentsMoney(item.otherCents)}</td><td>${payoutCentsMoney(item.deductionsCents)}</td><td>${payoutCentsMoney(item.netCents)}</td></tr>`,
               )
               .join("")
           : "";
-        return `<section class="payout-section"><h2>${title}</h2><table><thead><tr><th>No.</th><th>Employee Name</th><th>Net Salary</th></tr></thead><tbody>${rows}</tbody></table><div class="payout-subtotal">${subtotalLabel}: ${payoutCentsMoney(subtotalCents)}</div></section>`;
+        const totalRow = `<tr class="payout-subtotal"><td colspan="3">${subtotalLabel}</td><td></td><td></td><td></td><td></td><td>${payoutCentsMoney(totals.basicCents)}</td><td>${payoutCentsMoney(totals.otCents)}</td><td>${payoutCentsMoney(totals.grossCents)}</td><td></td><td></td><td></td><td></td><td>${payoutCentsMoney(totals.deductionsCents)}</td><td>${payoutCentsMoney(totals.netCents)}</td></tr>`;
+        return `<section class="payout-section"><h2>${title}</h2><table><thead><tr><th>No.</th><th>Employee ID</th><th>Name</th><th>Rate/Day</th><th>Full Days</th><th>Half Days</th><th>OT Hrs</th><th>Basic</th><th>Overtime Pay</th><th>Gross</th><th>Late Deduction</th><th>Undertime Deduction</th><th>Cash Advance</th><th>Other Deductions</th><th>Total Deductions</th><th>Net Salary</th></tr></thead><tbody>${rows}${totalRow}</tbody></table></section>`;
       }
       function renderPayout() {
         const candidates = payoutPeriods();
@@ -1344,20 +1435,32 @@
         const labor = payoutSectionMarkup(
           "LABOR EMPLOYEES",
           data.labor,
-          "TOTAL LABOR NET SALARY",
-          data.laborCents,
+          "TOTAL LABOR",
+          {
+            basicCents: data.laborBasicCents,
+            otCents: data.laborOtCents,
+            grossCents: data.laborGrossCents,
+            deductionsCents: data.laborDeductionsCents,
+            netCents: data.laborNetCents,
+          },
         );
         const skill = payoutSectionMarkup(
           "SKILL EMPLOYEES",
           data.skill,
-          "TOTAL SKILL NET SALARY",
-          data.skillCents,
+          "TOTAL SKILL",
+          {
+            basicCents: data.skillBasicCents,
+            otCents: data.skillOtCents,
+            grossCents: data.skillGrossCents,
+            deductionsCents: data.skillDeductionsCents,
+            netCents: data.skillNetCents,
+          },
         );
         $("#payoutReport").innerHTML =
           header +
           labor +
           skill +
-          `<section class="payout-grand"><h2>COMBINED NET SALARY</h2><div class="payout-grand-row"><span>LABOR TOTAL:</span><span>${payoutCentsMoney(data.laborCents)}</span></div><div class="payout-grand-row"><span>SKILL TOTAL:</span><span>${payoutCentsMoney(data.skillCents)}</span></div><div class="payout-grand-row cash"><span>GRAND TOTAL NET SALARY:</span><span>${payoutCentsMoney(data.grandCents)}</span></div></section>`;
+          `<section class="payout-section"><h2>COMBINED SUMMARY</h2><table><thead><tr><th>Classification</th><th>Headcount</th><th>Basic</th><th>Overtime Pay</th><th>Gross</th><th>Total Deductions</th><th>Net Salary</th></tr></thead><tbody><tr><td>LABOR</td><td>${data.laborHeadcount}</td><td>${payoutCentsMoney(data.laborBasicCents)}</td><td>${payoutCentsMoney(data.laborOtCents)}</td><td>${payoutCentsMoney(data.laborGrossCents)}</td><td>${payoutCentsMoney(data.laborDeductionsCents)}</td><td>${payoutCentsMoney(data.laborNetCents)}</td></tr><tr><td>SKILL</td><td>${data.skillHeadcount}</td><td>${payoutCentsMoney(data.skillBasicCents)}</td><td>${payoutCentsMoney(data.skillOtCents)}</td><td>${payoutCentsMoney(data.skillGrossCents)}</td><td>${payoutCentsMoney(data.skillDeductionsCents)}</td><td>${payoutCentsMoney(data.skillNetCents)}</td></tr><tr class="payout-grand-row"><td>GRAND TOTAL</td><td>${data.laborHeadcount + data.skillHeadcount}</td><td>${payoutCentsMoney(data.grandBasicCents)}</td><td>${payoutCentsMoney(data.grandOtCents)}</td><td>${payoutCentsMoney(data.grandGrossCents)}</td><td>${payoutCentsMoney(data.grandDeductionsCents)}</td><td>${payoutCentsMoney(data.grandCents)}</td></tr></tbody></table></section>`;
       }
       function payoutDocxData(period, data) {
         const X = (value) =>
@@ -1372,18 +1475,78 @@
           `<w:p><w:pPr><w:spacing w:after="80"/>${right ? '<w:jc w:val="right"/>' : ""}</w:pPr>${runs}</w:p>`;
         const cell = (text, width, bold = false) =>
           `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${p(r(text, bold), false)}</w:tc>`;
-        const table = (title, list, subtotalLabel, subtotalCents) => {
+        const table = (title, list, subtotalLabel, totals) => {
+          const headers = [
+            "No.",
+            "Employee ID",
+            "Name",
+            "Rate/Day",
+            "Full Days",
+            "Half Days",
+            "OT Hrs",
+            "Basic",
+            "Overtime Pay",
+            "Gross",
+            "Late Deduction",
+            "Undertime Deduction",
+            "Cash Advance",
+            "Other Deductions",
+            "Total Deductions",
+            "Net Salary",
+          ];
+          const widths = [
+            400, 900, 1800, 900, 700, 700, 600, 900, 900, 900, 900, 900,
+            900, 900, 900, 900,
+          ];
           const rows = [
-            `<w:tr>${cell("No.", 700, true)}${cell("Employee Name", 6500, true)}${cell("Net Salary", 2500, true)}</w:tr>`,
+            `<w:tr>${headers.map((h, i) => cell(h, widths[i], true)).join("")}</w:tr>`,
             ...list.map(
               (item, index) =>
-                `<w:tr>${cell(String(index + 1), 700)}${cell(item.name, 6500)}${cell(payoutCentsMoney(item.cents), 2500)}</w:tr>`,
+                `<w:tr>${[
+                  String(index + 1),
+                  item.employeeId,
+                  item.name,
+                  payoutCentsMoney(Math.round(item.rate * 100)),
+                  String(item.fullDays),
+                  String(item.halfDays),
+                  String(item.otHrs),
+                  payoutCentsMoney(item.basicCents),
+                  payoutCentsMoney(item.otCents),
+                  payoutCentsMoney(item.grossCents),
+                  payoutCentsMoney(item.lateCents),
+                  payoutCentsMoney(item.underCents),
+                  payoutCentsMoney(item.cashAdvanceCents),
+                  payoutCentsMoney(item.otherCents),
+                  payoutCentsMoney(item.deductionsCents),
+                  payoutCentsMoney(item.netCents),
+                ].map((v, i) => cell(v, widths[i])).join("")}</w:tr>`,
             ),
+            `<w:tr>${cell(subtotalLabel, widths[0] + widths[1] + widths[2], true)}${cell("", widths[3], true)}${cell("", widths[4], true)}${cell("", widths[5], true)}${cell("", widths[6], true)}${cell(payoutCentsMoney(totals.basicCents), widths[7], true)}${cell(payoutCentsMoney(totals.otCents), widths[8], true)}${cell(payoutCentsMoney(totals.grossCents), widths[9], true)}${cell("", widths[10], true)}${cell("", widths[11], true)}${cell("", widths[12], true)}${cell("", widths[13], true)}${cell(payoutCentsMoney(totals.deductionsCents), widths[14], true)}${cell(payoutCentsMoney(totals.netCents), widths[15], true)}</w:tr>`,
           ];
           return (
             p(r(title, true, 24)) +
-            `<w:tbl><w:tblPr><w:tblW w:w="9700" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="700"/><w:gridCol w:w="6500"/><w:gridCol w:w="2500"/></w:tblGrid>${rows.join("")}</w:tbl>` +
-            p(r(subtotalLabel + ": " + payoutCentsMoney(subtotalCents), true, 22), true)
+            `<w:tbl><w:tblPr><w:tblW w:w="14400" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>`
+          );
+        };
+        const combinedTable = () => {
+          const headers = [
+            "Classification",
+            "Headcount",
+            "Basic",
+            "Overtime Pay",
+            "Gross",
+            "Total Deductions",
+            "Net Salary",
+          ];
+          const widths = [2200, 1200, 1800, 1800, 1800, 1800, 1800];
+          const rows = [
+            ["LABOR", data.laborHeadcount, data.laborBasicCents, data.laborOtCents, data.laborGrossCents, data.laborDeductionsCents, data.laborNetCents],
+            ["SKILL", data.skillHeadcount, data.skillBasicCents, data.skillOtCents, data.skillGrossCents, data.skillDeductionsCents, data.skillNetCents],
+            ["GRAND TOTAL", data.laborHeadcount + data.skillHeadcount, data.grandBasicCents, data.grandOtCents, data.grandGrossCents, data.grandDeductionsCents, data.grandCents],
+          ];
+          return (
+            p(r("COMBINED SUMMARY", true, 28)) +
+            `<w:tbl><w:tblPr><w:tblW w:w="12400" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid><w:tr>${headers.map((h, i) => cell(h, widths[i], true)).join("")}</w:tr>${rows.map((row) => `<w:tr>${row.map((v, i) => cell(i === 0 || i === 1 ? String(v) : payoutCentsMoney(v), widths[i], i === 0 && v === "GRAND TOTAL")).join("")}</w:tr>`).join("")}</w:tbl>`
           );
         };
         const dateGenerated = new Date().toLocaleDateString("en-PH", {
@@ -1392,7 +1555,7 @@
           day: "numeric",
         });
         const header =
-          p(r("NET SALARY SUMMARY", true, 36)) +
+          p(r("PAYROLL PAYOUT SUMMARY", true, 36)) +
           (period ? p(r("Payroll Period: " + period, true)) : "") +
           p(r("Date Generated: " + dateGenerated));
         const body = !data.hasRecords
@@ -1401,28 +1564,29 @@
             table(
               "LABOR EMPLOYEES",
               data.labor,
-              "TOTAL LABOR NET SALARY",
-              data.laborCents,
+              "TOTAL LABOR",
+              {
+                basicCents: data.laborBasicCents,
+                otCents: data.laborOtCents,
+                grossCents: data.laborGrossCents,
+                deductionsCents: data.laborDeductionsCents,
+                netCents: data.laborNetCents,
+              },
             ) +
             table(
               "SKILL EMPLOYEES",
               data.skill,
-              "TOTAL SKILL NET SALARY",
-              data.skillCents,
+              "TOTAL SKILL",
+              {
+                basicCents: data.skillBasicCents,
+                otCents: data.skillOtCents,
+                grossCents: data.skillGrossCents,
+                deductionsCents: data.skillDeductionsCents,
+                netCents: data.skillNetCents,
+              },
             ) +
-            p(r("COMBINED NET SALARY", true, 28)) +
-            p(r("LABOR TOTAL: " + payoutCentsMoney(data.laborCents), true), true) +
-            p(r("SKILL TOTAL: " + payoutCentsMoney(data.skillCents), true), true) +
-            p(
-              r(
-                "GRAND TOTAL NET SALARY: " +
-                  payoutCentsMoney(data.grandCents),
-                true,
-                24,
-              ),
-              true,
-            );
-        const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+            combinedTable();
+        const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
         const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
         return zip([
           ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
@@ -1491,11 +1655,12 @@
           employeeId: e.id,
           date: ld(new Date()),
           attendanceType: "FULL DAY",
+          session: "",
           classification: e.classification || "LABOR",
-          in: "",
-          lo: "",
-          li: "",
-          out: "",
+          in: "07:00",
+          lo: "12:00",
+          li: "13:00",
+          out: "16:00",
           ot: 0,
         };
         renderAttendanceDraft();
@@ -1510,6 +1675,7 @@
 <div class="att-grid">
 <label>Attendance Date<input id="adate" type="date" value="${esc(d.date)}"></label>
 <label>Attendance Type<select id="atype"><option ${d.attendanceType === "FULL DAY" ? "selected" : ""}>FULL DAY</option><option ${d.attendanceType === "HALF DAY" ? "selected" : ""}>HALF DAY</option></select></label>
+<label id="asessionWrap" ${d.attendanceType === "HALF DAY" ? "" : "hidden"}>Half-Day Session<select id="asession"><option value="AM" ${d.session === "AM" ? "selected" : ""}>AM: Morning (7:00 AM - 12:00 NN)</option><option value="PM" ${d.session === "PM" ? "selected" : ""}>PM: Afternoon (1:00 PM - 4:00 PM)</option></select></label>
 <label>Time In<input id="ain" type="time" value="${esc(d.in)}"></label>
 <label>Lunch Out<input id="alo" type="time" value="${esc(d.lo)}"></label>
 <label>Lunch In<input id="ali" type="time" value="${esc(d.li)}"></label>
@@ -1517,23 +1683,65 @@
 </div>
 <div id="attreview" class="meta" style="margin-top:10px"></div>
 <div class="att-actions" style="margin-top:10px"><button class="p" data-a="submitAttendance">SUBMIT ATTENDANCE</button><button data-a="closeAttendance">Cancel</button></div>`;
-        ["adate", "atype", "ain", "alo", "ali", "aout"].forEach((id) => {
+        ["adate", "atype", "asession", "ain", "alo", "ali", "aout"].forEach(
+          (id) => {
           $("#" + id).addEventListener("change", syncAttendanceDraft);
           $("#" + id).addEventListener("input", syncAttendanceDraft);
-        });
+          },
+        );
         syncAttendanceDraft();
       }
       function syncAttendanceDraft() {
         if (!attendanceDraft) return;
+        const previousType = attendanceDraft.attendanceType;
+        const previousSession = attendanceDraft.session;
         attendanceDraft.date = $("#adate").value;
         attendanceDraft.attendanceType = $("#atype").value;
+        attendanceDraft.session = $("#asession").value;
+        const typeChanged = previousType !== attendanceDraft.attendanceType;
+        const sessionChanged = previousSession !== attendanceDraft.session;
+        if (typeChanged || sessionChanged) {
+          if (attendanceDraft.attendanceType === "FULL DAY") {
+            attendanceDraft.session = "";
+            attendanceDraft.in = "07:00";
+            attendanceDraft.lo = "12:00";
+            attendanceDraft.li = "13:00";
+            attendanceDraft.out = "16:00";
+          } else {
+            if (!attendanceDraft.session) attendanceDraft.session = "AM";
+            if (attendanceDraft.session === "AM") {
+              attendanceDraft.in = "07:00";
+              attendanceDraft.out = "12:00";
+            } else {
+              attendanceDraft.in = "13:00";
+              attendanceDraft.out = "16:00";
+            }
+            attendanceDraft.lo = "";
+            attendanceDraft.li = "";
+          }
+          $("#ain").value = attendanceDraft.in;
+          $("#alo").value = attendanceDraft.lo;
+          $("#ali").value = attendanceDraft.li;
+          $("#aout").value = attendanceDraft.out;
+          $("#asession").value = attendanceDraft.session;
+        }
         attendanceDraft.in = $("#ain").value;
         attendanceDraft.lo = $("#alo").value;
         attendanceDraft.li = $("#ali").value;
         attendanceDraft.out = $("#aout").value;
+        const halfDay = attendanceDraft.attendanceType === "HALF DAY";
+        $("#asessionWrap").hidden = !halfDay;
+        $("#alo").disabled = halfDay;
+        $("#ali").disabled = halfDay;
         const e = find(attendanceDraft.employeeId);
+        const sessionText =
+          halfDay && attendanceDraft.session === "AM"
+            ? " (Morning)"
+            : halfDay && attendanceDraft.session === "PM"
+              ? " (Afternoon)"
+              : "";
         $("#attreview").innerHTML =
-          `Review: ${esc(e.name)} · ${esc(attendanceDraft.attendanceType)} · ${esc(attendanceDraft.date)} · ${t12(attendanceDraft.in) || "No Time In"} to ${t12(attendanceDraft.out) || "No Time Out"}`;
+          `Review: ${esc(e.name)} · ${esc(attendanceDraft.attendanceType)}${esc(sessionText)} · ${esc(attendanceDraft.date)} · ${t12(attendanceDraft.in) || "No Time In"} to ${t12(attendanceDraft.out) || "No Time Out"}`;
       }
       function submitAttendance() {
         syncAttendanceDraft();
@@ -1553,12 +1761,17 @@
             '<div class="field-error">Enter a valid attendance date.</div>';
           return;
         }
-        if (!d.in || !d.lo || !d.li || !d.out) {
+        const halfDay = d.attendanceType === "HALF DAY";
+        if (
+          !d.in ||
+          !d.out ||
+          (!halfDay && (!d.lo || !d.li))
+        ) {
           $("#amsg").innerHTML =
-            '<div class="field-error">Complete Time In, Lunch Out, Lunch In, and Time Out.</div>';
+            `<div class="field-error">${halfDay ? "Complete Time In and Time Out." : "Complete Time In, Lunch Out, Lunch In, and Time Out."}</div>`;
           return;
         }
-        const times = [d.in, d.lo, d.li, d.out];
+        const times = halfDay ? [d.in, d.out] : [d.in, d.lo, d.li, d.out];
         if (times.some((v) => !/^\d{2}:\d{2}$/.test(v))) {
           $("#amsg").innerHTML =
             '<div class="field-error">Enter valid attendance times.</div>';
@@ -1573,7 +1786,10 @@
             '<div class="field-error">Time Out cannot be earlier than Time In.</div>';
           return;
         }
-        if (loM < inM || liM < loM || (outM >= inM && outM < liM)) {
+        if (
+          !halfDay &&
+          (loM < inM || liM < loM || (outM >= inM && outM < liM))
+        ) {
           $("#amsg").innerHTML =
             '<div class="field-error">Lunch and Time Out entries must follow Time In in sequence.</div>';
           return;
@@ -1593,6 +1809,7 @@
           ot: otAuto(e, d.in, d.out),
           rem: "",
           attendanceType: d.attendanceType,
+          session: d.session,
           classification: d.classification,
           status: "SUBMITTED",
           submittedAt: new Date().toISOString(),
@@ -1604,7 +1821,7 @@
         render();
         renderAtt();
         $("#amsg").innerHTML =
-          `<div class="ok"><b>Attendance submitted successfully.</b><div>${esc(e.name)} · ${esc(d.attendanceType)} · ${esc(fd(d.date))}</div></div>`;
+          `<div class="ok"><b>Attendance submitted successfully.</b><div>${esc(e.name)} · ${esc(d.attendanceType)}${d.attendanceType === "HALF DAY" ? esc(d.session === "AM" ? " (Morning)" : " (Afternoon)") : ""} · ${esc(fd(d.date))}</div></div>`;
         clearTimeout(mt);
         mt = setTimeout(() => {
           $("#amsg").innerHTML = "";
@@ -1924,8 +2141,8 @@
             classification: $("#cls").value || "LABOR",
             status: $("#estatus").value || "ACTIVE",
             rate: r,
-            s1: $("#s1").value || "08:00",
-            s2: $("#s2").value || "17:00",
+            s1: $("#s1").value || "07:00",
+            s2: $("#s2").value || "16:00",
             days: [],
             ded: {},
             caRecords: [],
@@ -2066,6 +2283,7 @@
           }
           S.hist.push({
             id: uid(),
+            employeeId: x.id,
             name: x.name,
             classification: x.classification || "LABOR",
             rate: x.rate,
@@ -2176,6 +2394,7 @@
             d.ot = otAuto(e, d.in, d.out);
           save();
           render();
+          if ($("#payout").classList.contains("on")) refreshPayout(false);
         }
       });
       document.addEventListener("input", (ev) => {
