@@ -2005,63 +2005,151 @@
             (ch) =>
               ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch],
           );
-        const r = (text, bold = false, size = 20) =>
-          `<w:r><w:rPr>${bold ? "<w:b/>" : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${X(text)}</w:t></w:r>`;
-        const p = (runs, right = false) =>
-          `<w:p><w:pPr><w:spacing w:after="80"/>${right ? '<w:jc w:val="right"/>' : ""}</w:pPr>${runs}</w:p>`;
-        const cell = (text, width, bold = false) =>
-          `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${p(r(text, bold), false)}</w:tc>`;
+        const displayName = (value) =>
+          String(value == null ? "" : value).trim().replace(/\s+/g, " ");
+        const displayDay = (value) => {
+          const number = Number(value);
+          return Number.isFinite(number) && number !== 0 ? String(value) : "-";
+        };
+        const displayMoney = (cents) =>
+          Number(cents) === 0 ? "-" : payoutCentsMoney(cents);
+        const r = (
+          text,
+          bold = false,
+          size = 16,
+          color = "000000",
+        ) =>
+          `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/>${bold ? "<w:b/><w:bCs/>" : ""}<w:color w:val="${color}"/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${X(text)}</w:t></w:r>`;
+        const p = (
+          runs,
+          align = "left",
+          after = 80,
+          pageBreakBefore = false,
+        ) =>
+          `<w:p><w:pPr>${pageBreakBefore ? "<w:pageBreakBefore/>" : ""}<w:spacing w:after="${after}"/><w:jc w:val="${align}"/></w:pPr>${runs}</w:p>`;
+        const cellBorders =
+          '<w:tcBorders><w:top w:val="single" w:sz="4" w:color="BFBFBF"/><w:left w:val="single" w:sz="4" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:color="BFBFBF"/><w:right w:val="single" w:sz="4" w:color="BFBFBF"/></w:tcBorders>';
+        const cell = ({
+          text,
+          width,
+          align = "left",
+          bold = false,
+          header = false,
+          fill = null,
+          noWrap = false,
+          gridSpan = null,
+        }) =>
+          `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${gridSpan ? `<w:gridSpan w:val="${gridSpan}"/>` : ""}${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ""}<w:vAlign w:val="center"/>${noWrap ? "<w:noWrap/>" : ""}${cellBorders}</w:tcPr>${p(r(text, header ? true : bold, header ? 15 : 16, header ? "FFFFFF" : "000000"), align, 0)}</w:tc>`;
         const table = (title, list, subtotalLabel, totals) => {
           const headers = [
             "No.",
-            "Employee ID",
-            "Name",
-            "Rate/Day",
+            "Emp ID",
+            "Employee Name",
+            "Rate / Day",
             "Full Days",
             "Half Days",
             "OT Hrs",
             "Basic",
             "Overtime Pay",
             "Gross",
-            "Late Deduction",
-            "Undertime Deduction",
+            "Late Ded.",
+            "Undertime Ded.",
             "Cash Advance",
-            "Other Deductions",
-            "Total Deductions",
-            "Net Salary",
+            "Other Ded.",
+            "Total Ded.",
+            "NET SALARY",
           ];
           const widths = [
-            400, 900, 1800, 900, 700, 700, 600, 900, 900, 900, 900, 900,
-            900, 900, 900, 900,
+            400, 800, 2100, 1000, 520, 520, 560, 1050, 1000, 1050,
+            1000, 1000, 1000, 1000, 1000, 1200,
           ];
-          const rows = [
-            `<w:tr>${headers.map((h, i) => cell(h, widths[i], true)).join("")}</w:tr>`,
-            ...list.map(
-              (item, index) =>
-                `<w:tr>${[
-                  String(index + 1),
-                  item.employeeId,
-                  item.name,
-                  payoutCentsMoney(Math.round(item.rate * 100)),
-                  String(item.fullDays),
-                  String(item.halfDays),
-                  String(item.otHrs),
-                  payoutCentsMoney(item.basicCents),
-                  payoutCentsMoney(item.otCents),
-                  payoutCentsMoney(item.grossCents),
-                  payoutCentsMoney(item.lateCents),
-                  payoutCentsMoney(item.underCents),
-                  payoutCentsMoney(item.cashAdvanceCents),
-                  payoutCentsMoney(item.otherCents),
-                  payoutCentsMoney(item.deductionsCents),
-                  payoutCentsMoney(item.netCents),
-                ].map((v, i) => cell(v, widths[i])).join("")}</w:tr>`,
-            ),
-            `<w:tr>${cell(subtotalLabel, widths[0] + widths[1] + widths[2], true)}${cell("", widths[3], true)}${cell("", widths[4], true)}${cell("", widths[5], true)}${cell("", widths[6], true)}${cell(payoutCentsMoney(totals.basicCents), widths[7], true)}${cell(payoutCentsMoney(totals.otCents), widths[8], true)}${cell(payoutCentsMoney(totals.grossCents), widths[9], true)}${cell("", widths[10], true)}${cell("", widths[11], true)}${cell("", widths[12], true)}${cell("", widths[13], true)}${cell(payoutCentsMoney(totals.deductionsCents), widths[14], true)}${cell(payoutCentsMoney(totals.netCents), widths[15], true)}</w:tr>`,
-          ];
+          const headerRow =
+            `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>` +
+            headers.map((h, i) => {
+              const align = i === 0 || i === 1 || i === 4 || i === 5 || i === 6
+                ? "center"
+                : i === 2
+                  ? "left"
+                  : i >= 3
+                    ? "right"
+                    : "center";
+              return cell({
+                text: h,
+                width: widths[i],
+                align,
+                header: true,
+                fill: "1F3864",
+                noWrap: true,
+              });
+            }).join("") +
+            "</w:tr>";
+          const bodyRows = list.map((item, index) => {
+            const zebra = index % 2 === 1;
+            const fill = zebra ? "F2F5FA" : null;
+            const values = [
+              String(index + 1),
+              String(item.employeeId),
+              displayName(item.name),
+              displayMoney(Math.round(item.rate * 100)),
+              displayDay(item.fullDays),
+              displayDay(item.halfDays),
+              displayDay(item.otHrs),
+              displayMoney(item.basicCents),
+              displayMoney(item.otCents),
+              displayMoney(item.grossCents),
+              displayMoney(item.lateCents),
+              displayMoney(item.underCents),
+              displayMoney(item.cashAdvanceCents),
+              displayMoney(item.otherCents),
+              displayMoney(item.deductionsCents),
+              displayMoney(item.netCents),
+            ];
+            return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${values.map((value, i) => {
+              const align = i === 0 || i === 1 || i === 4 || i === 5 || i === 6
+                ? "center"
+                : i === 2
+                  ? "left"
+                  : i >= 3
+                    ? "right"
+                    : "left";
+              return cell({
+                text: value,
+                width: widths[i],
+                align,
+                bold: i === 15,
+                fill,
+                noWrap: true,
+              });
+            }).join("")}</w:tr>`;
+          }).join("");
+          const totalRow =
+            `<w:tr><w:trPr><w:cantSplit/></w:trPr>` +
+            cell({
+              text: `${subtotalLabel} (${list.length} employees)`,
+              width: widths[0] + widths[1] + widths[2],
+              align: "left",
+              bold: true,
+              fill: "D9E1F2",
+              gridSpan: 3,
+              noWrap: true,
+            }) +
+            cell({ text: "", width: widths[3], align: "right", bold: true, fill: "D9E1F2" }) +
+            cell({ text: "", width: widths[4], align: "center", bold: true, fill: "D9E1F2" }) +
+            cell({ text: "", width: widths[5], align: "center", bold: true, fill: "D9E1F2" }) +
+            cell({ text: "", width: widths[6], align: "center", bold: true, fill: "D9E1F2" }) +
+            cell({ text: displayMoney(totals.basicCents), width: widths[7], align: "right", bold: true, fill: "D9E1F2", noWrap: true }) +
+            cell({ text: displayMoney(totals.otCents), width: widths[8], align: "right", bold: true, fill: "D9E1F2", noWrap: true }) +
+            cell({ text: displayMoney(totals.grossCents), width: widths[9], align: "right", bold: true, fill: "D9E1F2", noWrap: true }) +
+            cell({ text: "", width: widths[10], align: "right", bold: true, fill: "D9E1F2" }) +
+            cell({ text: "", width: widths[11], align: "right", bold: true, fill: "D9E1F2" }) +
+            cell({ text: "", width: widths[12], align: "right", bold: true, fill: "D9E1F2" }) +
+            cell({ text: "", width: widths[13], align: "right", bold: true, fill: "D9E1F2" }) +
+            cell({ text: displayMoney(totals.deductionsCents), width: widths[14], align: "right", bold: true, fill: "D9E1F2", noWrap: true }) +
+            cell({ text: displayMoney(totals.netCents), width: widths[15], align: "right", bold: true, fill: "D9E1F2", noWrap: true }) +
+            "</w:tr>";
           return (
-            p(r(title, true, 24)) +
-            `<w:tbl><w:tblPr><w:tblW w:w="14400" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>`
+            p(r(title, true, 22), "left", 80, title === "SKILL EMPLOYEES") +
+            `<w:tbl><w:tblPr><w:tblW w:w="15200" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar><w:tblBorders><w:top w:val="single" w:sz="4" w:color="BFBFBF"/><w:left w:val="single" w:sz="4" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:color="BFBFBF"/><w:right w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideH w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideV w:val="single" w:sz="4" w:color="BFBFBF"/></w:tblBorders></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${headerRow}${bodyRows}${totalRow}</w:tbl>`
           );
         };
         const combinedTable = () => {
@@ -2074,16 +2162,59 @@
             "Total Deductions",
             "Net Salary",
           ];
-          const widths = [2200, 1200, 1800, 1800, 1800, 1800, 1800];
+          const widths = [2600, 1400, 2000, 2000, 2000, 2000, 2200];
           const rows = [
             ["LABOR", data.laborHeadcount, data.laborBasicCents, data.laborOtCents, data.laborGrossCents, data.laborDeductionsCents, data.laborNetCents],
             ["SKILL", data.skillHeadcount, data.skillBasicCents, data.skillOtCents, data.skillGrossCents, data.skillDeductionsCents, data.skillNetCents],
             ["GRAND TOTAL", data.laborHeadcount + data.skillHeadcount, data.grandBasicCents, data.grandOtCents, data.grandGrossCents, data.grandDeductionsCents, data.grandCents],
           ];
+          const headerRow =
+            `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>` +
+            headers.map((h, i) =>
+              cell({
+                text: h,
+                width: widths[i],
+                align: i === 0 ? "left" : i === 1 ? "center" : "right",
+                header: true,
+                fill: "1F3864",
+                noWrap: true,
+              }),
+            ).join("") +
+            "</w:tr>";
+          const bodyRows = rows.map((row, index) =>
+            `<w:tr><w:trPr><w:cantSplit/></w:trPr>` +
+            row.map((value, i) => {
+              const grand = index === 2;
+              return cell({
+                text: i === 0 || i === 1
+                  ? String(value)
+                  : displayMoney(value),
+                width: widths[i],
+                align: i === 0 ? "left" : i === 1 ? "center" : "right",
+                bold: grand,
+                fill: grand ? "D9E1F2" : index === 1 ? "F2F5FA" : null,
+                noWrap: true,
+              });
+            }).join("") +
+            "</w:tr>",
+          ).join("");
           return (
-            p(r("COMBINED SUMMARY", true, 28)) +
-            `<w:tbl><w:tblPr><w:tblW w:w="12400" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid><w:tr>${headers.map((h, i) => cell(h, widths[i], true)).join("")}</w:tr>${rows.map((row) => `<w:tr>${row.map((v, i) => cell(i === 0 || i === 1 ? String(v) : payoutCentsMoney(v), widths[i], i === 0 && v === "GRAND TOTAL")).join("")}</w:tr>`).join("")}</w:tbl>`
+            p(r("COMBINED SUMMARY", true, 22), "left", 80, true) +
+            `<w:tbl><w:tblPr><w:tblW w:w="14200" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar><w:tblBorders><w:top w:val="single" w:sz="4" w:color="BFBFBF"/><w:left w:val="single" w:sz="4" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:color="BFBFBF"/><w:right w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideH w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideV w:val="single" w:sz="4" w:color="BFBFBF"/></w:tblBorders></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${headerRow}${bodyRows}</w:tbl>`
           );
+        };
+        const signatures = () => {
+          const widths = [5066, 5067, 5067];
+          const labels = ["Prepared by", "Checked by", "Approved by"];
+          const noneBorders =
+            '<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>';
+          const row = labels.map((label, i) =>
+            `<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/><w:vAlign w:val="bottom"/>${noneBorders}</w:tcPr>` +
+            `<w:p><w:pPr><w:spacing w:before="600" w:after="0"/><w:pBdr><w:top w:val="single" w:sz="4" w:color="808080"/></w:pBdr></w:pPr></w:p>` +
+            p(r(label, false, 14, "808080"), "center", 0) +
+            "</w:tc>",
+          ).join("");
+          return `<w:tbl><w:tblPr><w:tblW w:w="15200" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid><w:tr>${row}</w:tr></w:tbl>`;
         };
         const dateGenerated = new Date().toLocaleDateString("en-PH", {
           year: "numeric",
@@ -2091,9 +2222,9 @@
           day: "numeric",
         });
         const header =
-          p(r("PAYROLL PAYOUT SUMMARY", true, 36)) +
-          (period ? p(r("Payroll Period: " + period, true)) : "") +
-          p(r("Date Generated: " + dateGenerated));
+          p(r("PAYROLL PAYOUT SUMMARY", true, 34), "left", 120) +
+          (period ? p(r("Payroll Period: " + period, true, 16), "left", 40) : "") +
+          p(r("Date Generated: " + dateGenerated, false, 16), "left", 180);
         const body = !data.hasRecords
           ? header + p(r("No saved payroll records available."))
           : header +
@@ -2121,15 +2252,18 @@
                 netCents: data.skillNetCents,
               },
             ) +
-            combinedTable();
-        const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
-        const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
+            combinedTable() +
+            signatures();
+        const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="720" w:footer="720" w:gutter="0"/><w:footerReference w:type="default" r:id="rId2"/></w:sectPr></w:body></w:document>`;
+        const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="16"/><w:szCs w:val="16"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>`;
+        const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:t xml:space="preserve">Payroll Payout Summary · Page </w:t></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:t xml:space="preserve"> of </w:t></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="808080"/><w:sz w:val="14"/><w:szCs w:val="14"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
         return zip([
-          ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+          ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>`],
           ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
-          ["word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+          ["word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`],
           ["word/document.xml", doc],
           ["word/styles.xml", styles],
+          ["word/footer1.xml", footer],
         ]);
       }
       let toastTimer = null;
